@@ -210,3 +210,9 @@
 .task-list { display: grid; gap: 6px; margin: 10px 0; }
 .task-item { padding: 7px 10px; border: 1px solid #31435b; border-radius: 8px; font-size: 12px; color: #c7d4e8; }
 
+
+/* Translated labels inside toolbar buttons keep the button text size (the 20px rule above is for icons). */
+.panel-button span[data-i18n]{font-size:inherit}
+/* Language picker sits next to the profile picker, which already pushes the group to the right. */
+.language-picker{margin-left:0}
+.language-picker select{width:auto;min-width:0}

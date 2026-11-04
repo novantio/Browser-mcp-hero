@@ -1,14 +1,15 @@
 import type { BrowserState } from '../shared/types.js';
 import { app, command, onProfileControlsChange } from './app-state.js';
 import { element } from './dom.js';
+import { t } from './i18n.js';
 
 /** Why a profile cannot be deleted right now, or null when it can. */
 export function deleteBlocker(state: BrowserState, profileId: string): string | null {
   const profile = state.profiles.find(p => p.id === profileId);
-  if (!profile) return 'Profil tidak ditemukan.';
-  if (profileId === 'default') return 'Profil Default selalu ada dan tidak bisa dihapus.';
-  if (profile.lockOwner) return 'Sedang dipakai tugas AI. Tunggu sampai tugas selesai.';
-  if (!profile.sharedWith && profile.sharedProfiles.length > 1) return 'Profil lain memakai login profil ini. Hentikan login bersama dulu.';
+  if (!profile) return t('deleteBlock.notFound');
+  if (profileId === 'default') return t('deleteBlock.default');
+  if (profile.lockOwner) return t('deleteBlock.locked');
+  if (!profile.sharedWith && profile.sharedProfiles.length > 1) return t('deleteBlock.shared');
   return null;
 }
 
@@ -19,10 +20,10 @@ function updateProfileControls(): void {
   element<HTMLButtonElement>('create-profile').disabled = profilePending;
   element<HTMLButtonElement>('save-session').disabled = profilePending;
   const selected = current?.profiles.find(profile => profile.id === current?.activeProfileId);
-  const blocker = current ? deleteBlocker(current, current.activeProfileId) : 'Memuat…';
+  const blocker = current ? deleteBlocker(current, current.activeProfileId) : t('common.loading');
   const deleteButton = element<HTMLButtonElement>('delete-profile');
   deleteButton.disabled = profilePending || Boolean(blocker);
-  deleteButton.title = blocker ?? 'Hapus profil beserta data situs';
+  deleteButton.title = blocker ?? t('profile.deleteTitle');
 
   element<HTMLButtonElement>('open-google').disabled = profilePending;
   element<HTMLButtonElement>('toggle-share').disabled = profilePending;
@@ -52,14 +53,14 @@ export function renderProfiles(state: BrowserState, previousProfileId: string | 
 
   profileSelect.value = state.activeProfileId;
   const profile = state.profiles.find(profile => profile.id === state.activeProfileId);
-  element('active-profile-name').textContent = profile?.name ?? 'Profil';
-  element('profile-control').textContent = profile?.lockOwner ? 'Dikunci tugas AI' : 'Manual';
+  element('active-profile-name').textContent = profile?.name ?? t('session.profileFallback');
+  element('profile-control').textContent = profile?.lockOwner ? t('session.locked') : t('session.manual');
 
   const sessionOwner = state.profiles.find(item => item.id === profile?.sessionProfileId);
   element('sharing-status').textContent = profile && profile.sharedProfiles.length > 1
-    ? 'Login bersama dengan ' + (sessionOwner?.name ?? '') + ' · ' + profile.sharedProfiles.length + ' profil'
-    : 'Login milik profil ini sendiri';
-  element('session-description').textContent = profile && profile.sharedProfiles.length > 1 ? 'Login dipakai bersama' : 'Login dan data terpisah';
+    ? t('login.sharedWith', { owner: sessionOwner?.name ?? '', count: profile.sharedProfiles.length })
+    : t('login.own');
+  element('session-description').textContent = profile && profile.sharedProfiles.length > 1 ? t('session.shared') : t('session.separate');
   const targets = element('share-targets');
   const targetKey = JSON.stringify([state.activeProfileId, state.profiles.map(p => [p.id, p.name, p.sessionProfileId])]);
   if (targets.dataset.key !== targetKey) {
@@ -89,7 +90,7 @@ export function renderProfiles(state: BrowserState, previousProfileId: string | 
 export function setupProfileControls(): void {
   onProfileControlsChange(updateProfileControls);
   element('profile-select').addEventListener('change', () => {
-    element('storage-feedback').textContent = 'Data situs disimpan di perangkat.';
+    element('storage-feedback').textContent = t('profile.storageNote');
     void command({ action: 'switch-profile', profileId: element<HTMLSelectElement>('profile-select').value });
   });
   element('profile-form').addEventListener('submit', event => {

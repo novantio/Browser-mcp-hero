@@ -50,6 +50,7 @@ render();
   const url = 'http://127.0.0.1:' + server.address().port;
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
+  env.HERO_LANG = 'id';
   let app;
   let window;
   const errors = [];

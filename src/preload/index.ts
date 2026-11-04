@@ -28,6 +28,7 @@ const api: BrowserAPI = {
     ipcRenderer.on('browser:activity', handler);
     return () => ipcRenderer.removeListener('browser:activity', handler);
   },
+  getLanguageHint: () => ipcRenderer.invoke('browser:language-hint'),
   getMcpConfig: () => ipcRenderer.invoke('browser:get-mcp-config'),
   copyToClipboard: (text: string) => ipcRenderer.invoke('browser:copy-clipboard', text),
   onOpenMcpModal(listener) {

@@ -1,5 +1,6 @@
 import type { BrowserAPI, BrowserCommand, BrowserState } from '../shared/types.js';
 import { element, showError } from './dom.js';
+import { t } from './i18n.js';
 
 declare global { interface Window { browser: BrowserAPI } }
 
@@ -26,7 +27,7 @@ export async function command(value: BrowserCommand, feedbackId = 'profile-feedb
     refreshProfileControls();
     element(feedbackId).hidden = true;
   }
-  if (value.action === 'save-session') element('storage-feedback').textContent = 'Menyimpan…';
+  if (value.action === 'save-session') element('storage-feedback').textContent = t('profile.saving');
   try {
     const result = await window.browser.command(value);
     if (!result.ok) {
@@ -35,10 +36,10 @@ export async function command(value: BrowserCommand, feedbackId = 'profile-feedb
         element(feedbackId).hidden = false;
       } else showError(result.error);
     }
-    if (value.action === 'save-session') element('storage-feedback').textContent = result.ok ? 'Tersimpan di perangkat' : 'Penyimpanan belum selesai.';
+    if (value.action === 'save-session') element('storage-feedback').textContent = result.ok ? t('profile.saved') : t('profile.saveFailed');
     return result.ok;
   } catch {
-    showError('Koneksi ke browser terputus. Buka ulang Hero.');
+    showError(t('error.disconnected'));
     return false;
   } finally {
     if (changesProfile) {
@@ -54,7 +55,7 @@ export async function command(value: BrowserCommand, feedbackId = 'profile-feedb
 export function reportBounds(): void {
   const rect = element('browser-surface').getBoundingClientRect();
   void window.browser.setBounds({ x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) })
-    .catch(() => showError('Area browser tidak dapat diperbarui.'));
+    .catch(() => showError(t('error.bounds')));
   syncOverlay();
 }
 

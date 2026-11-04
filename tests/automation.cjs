@@ -21,7 +21,7 @@ const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio
  const url='http://127.0.0.1:'+server.address().port;
  const userDataDir=mkdtempSync(path.resolve('test-results/automation-'));
  // Uses tools outside the default core preset.
- const env={...process.env,HERO_USER_DATA_DIR:userDataDir,HERO_TOOL_PROFILE:'all'};delete env.ELECTRON_RUN_AS_NODE;
+ const env={...process.env,HERO_USER_DATA_DIR:userDataDir,HERO_TOOL_PROFILE:'all',HERO_LANG:'id'};delete env.ELECTRON_RUN_AS_NODE;
  let app,client;
  try {
   app=await electron.launch({args:['.','--user-data-dir='+userDataDir],env,timeout:30000});

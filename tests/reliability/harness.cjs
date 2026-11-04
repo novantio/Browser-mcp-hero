@@ -35,6 +35,7 @@ async function runReliabilitySuites(suites) {
   // The suite exercises every browser tool, so expose all of them (default preset is core).
   const env = { ...process.env, HERO_USER_DATA_DIR: userDataDir, HERO_TOOL_PROFILE: 'all' };
   delete env.ELECTRON_RUN_AS_NODE;
+  env.HERO_LANG = 'id';
   let app, client;
   const failures = [];
   let passed = 0;

@@ -3,6 +3,7 @@ import type { ProfileSummary } from '../shared/profiles.js';
 import { siteOf } from '../shared/site-domain.js';
 import { command } from './app-state.js';
 import { showToast } from './dom.js';
+import { t } from './i18n.js';
 
 /**
  * "Hapus data situs" picker: lists the sites that really have data in the profile,
@@ -14,19 +15,19 @@ export function siteDataPicker(profile: ProfileSummary, state: BrowserState, fee
   form.className = 'profile-inline-form site-picker';
   const filter = document.createElement('input');
   filter.type = 'search';
-  filter.placeholder = 'Filter situs, mis. shopee';
-  filter.setAttribute('aria-label', 'Filter daftar situs');
+  filter.placeholder = t('sitePicker.filterPlaceholder');
+  filter.setAttribute('aria-label', t('sitePicker.filterAria'));
   const list = document.createElement('div');
   list.className = 'site-picker-list';
   list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', 'Situs yang menyimpan data di profil ini');
-  list.textContent = 'Memuat daftar situs…';
+  list.setAttribute('aria-label', t('sitePicker.listAria'));
+  list.textContent = t('sitePicker.loading');
   const submit = document.createElement('button');
   submit.type = 'submit';
   submit.className = 'primary-button';
   const cancel = document.createElement('button');
   cancel.type = 'button';
-  cancel.textContent = 'Batal';
+  cancel.textContent = t('common.cancel');
   cancel.addEventListener('click', done);
   const actions = document.createElement('div');
   actions.className = 'site-picker-actions';
@@ -42,17 +43,17 @@ export function siteDataPicker(profile: ProfileSummary, state: BrowserState, fee
 
   const updateSubmit = () => {
     submit.disabled = chosen.size === 0;
-    submit.textContent = chosen.size ? `Hapus data ${chosen.size} situs` : 'Pilih situs dulu';
+    submit.textContent = chosen.size ? t('sitePicker.submit', { count: chosen.size }) : t('sitePicker.chooseFirst');
   };
   const renderList = () => {
     const needle = filter.value.trim().toLowerCase();
     const shown = sites.filter(entry => !needle || entry.site.includes(needle) || entry.hosts.some(h => h.includes(needle)));
-    if (!sites.length) { list.textContent = 'Profil ini belum menyimpan data situs apa pun.'; return; }
-    if (!shown.length) { list.textContent = `Tidak ada situs yang cocok dengan "${filter.value.trim()}".`; return; }
+    if (!sites.length) { list.textContent = t('sitePicker.empty'); return; }
+    if (!shown.length) { list.textContent = t('sitePicker.noMatch', { filter: filter.value.trim() }); return; }
     list.replaceChildren(...shown.map(entry => {
       const label = document.createElement('label');
       label.className = 'site-picker-row';
-      label.title = 'Termasuk: ' + entry.hosts.join(', ');
+      label.title = t('sitePicker.includes', { hosts: entry.hosts.join(', ') });
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.checked = chosen.has(entry.site);
@@ -60,7 +61,7 @@ export function siteDataPicker(profile: ProfileSummary, state: BrowserState, fee
       const name = document.createElement('span');
       name.textContent = entry.site;
       const count = document.createElement('small');
-      count.textContent = entry.cookies + ' cookie' + (entry.hosts.length > 1 ? ` · ${entry.hosts.length} subdomain` : '');
+      count.textContent = t('sitePicker.cookies', { count: entry.cookies }) + (entry.hosts.length > 1 ? t('sitePicker.subdomains', { count: entry.hosts.length }) : '');
       label.append(box, name, count);
       return label;
     }));
@@ -73,7 +74,7 @@ export function siteDataPicker(profile: ProfileSummary, state: BrowserState, fee
     if (!domains.length) return;
     void command({ action: 'clear-site-data', profileId: profile.id, domains }, feedbackId).then(ok => {
       if (!ok) return;
-      showToast('Selesai. Data situs yang dikonfirmasi sudah dihapus; login ulang ke situs itu bila perlu.');
+      showToast(t('sitePicker.cleared'));
       done();
     });
   });
@@ -85,6 +86,6 @@ export function siteDataPicker(profile: ProfileSummary, state: BrowserState, fee
     renderList();
     updateSubmit();
     requestAnimationFrame(() => filter.focus());
-  }).catch(() => { list.textContent = 'Daftar situs tidak dapat dibaca.'; });
+  }).catch(() => { list.textContent = t('sitePicker.failed'); });
   return form;
 }

@@ -1,4 +1,13 @@
 import { renderJobsList } from './data-jobs.js';
+import { t } from './i18n.js';
+
+/** The recorder's "skipped" counter keeps its value in data attributes so it can be redrawn in another language. */
+export function renderOmittedLabel(): void {
+  const el = document.getElementById('rec-omitted-count');
+  if (!el) return;
+  el.textContent = t(el.dataset.kind === 'sensitive' ? 'recorder.omittedSensitive' : 'recorder.omitted', { count: Number(el.dataset.count || 0) });
+}
+
 /** Data workspace views: overview stats and the job, dataset, search, network, review and copilot lists. */
 export async function refreshDataView(): Promise<void> {
   if (!window.browser.dataOverview) return;
@@ -33,13 +42,13 @@ export function renderRecordingSteps(recording: any): void {
   container.replaceChildren();
 
   const omittedEl = document.getElementById('rec-omitted-count');
-  if (omittedEl) omittedEl.textContent = `${recording.omitted || 0} input sensitif dilewati`;
+  if (omittedEl) { omittedEl.dataset.count = String(recording.omitted || 0); omittedEl.dataset.kind = 'sensitive'; renderOmittedLabel(); }
 
   const steps = recording.steps || [];
   if (steps.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-hint';
-    empty.textContent = 'Tidak ada langkah yang tercatat.';
+    empty.textContent = t('recorder.noSteps');
     container.append(empty);
     return;
   }
@@ -66,7 +75,7 @@ export function renderDatasetsList(datasets: any[]): void {
   if (datasets.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-hint';
-    empty.textContent = 'Belum ada dataset yang dibangun.';
+    empty.textContent = t('datasets.hintEmpty');
     container.append(empty);
     return;
   }
@@ -81,25 +90,25 @@ export function renderDatasetsList(datasets: any[]): void {
     title.textContent = `${ds.name} (v${ds.version})`;
     const tag = document.createElement('span');
     tag.className = 'dataset-tag';
-    tag.textContent = `${ds.rowCount || 0} baris`;
+    tag.textContent = t('datasets.rows', { count: ds.rowCount || 0 });
     header.append(title, tag);
 
     const m = ds.metrics || {};
     const stats = document.createElement('div');
     stats.className = 'data-card-meta';
-    stats.textContent = `Kualitas: ${(m.averageQuality || 0).toFixed(2)} · Duplikat: ${m.duplicates || 0} · PII: ${m.pii || 0} · ID: ${m.languages?.id || 0} | EN: ${m.languages?.en || 0}`;
+    stats.textContent = t('datasets.metrics', { quality: (m.averageQuality || 0).toFixed(2), duplicates: m.duplicates || 0, pii: m.pii || 0, id: m.languages?.id || 0, en: m.languages?.en || 0 });
 
     const exports = document.createElement('div');
     exports.className = 'data-card-actions';
 
     for (const fmt of ['jsonl', 'csv', 'parquet'] as const) {
       const btn = document.createElement('button');
-      btn.textContent = `Export ${fmt.toUpperCase()}`;
+      btn.textContent = t('datasets.export', { format: fmt.toUpperCase() });
       btn.onclick = async () => {
         if (window.browser.dataCommand) {
           const res = await window.browser.dataCommand('dataset-export', { datasetId: ds.id, format: fmt });
           if (res.ok && (res.result as any)?.path) {
-            alert(`Ekspor selesai ke:\n${(res.result as any).path}`);
+            alert(t('datasets.exported', { path: (res.result as any).path }));
           }
         }
       };
@@ -119,7 +128,7 @@ export function renderSearchResults(items: any[]): void {
   if (items.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-hint';
-    empty.textContent = 'Tidak ada record yang cocok.';
+    empty.textContent = t('search.none');
     container.append(empty);
     return;
   }
@@ -162,7 +171,7 @@ export function renderNetworkList(records: any[]): void {
   if (records.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-hint';
-    empty.textContent = 'Belum ada pertukaran API yang tersadap. Buka halaman web atau navigasi tab.';
+    empty.textContent = t('network.hintEmpty');
     container.append(empty);
     return;
   }
@@ -182,7 +191,7 @@ export function renderNetworkList(records: any[]): void {
 
     const stats = document.createElement('div');
     stats.className = 'data-card-stats';
-    stats.innerHTML = `<span>Status: <b>${r.status}</b></span><span>MIME: <b>${r.mimeType || 'unknown'}</b></span><span>Durasi: <b>${r.durationMs}ms</b></span>`;
+    stats.innerHTML = `<span>${t('network.status')}: <b>${r.status}</b></span><span>MIME: <b>${r.mimeType || 'unknown'}</b></span><span>${t('network.duration')}: <b>${r.durationMs}ms</b></span>`;
 
     card.append(header, stats);
     container.append(card);
@@ -205,7 +214,7 @@ export function renderReviewList(items: any[]): void {
   if (items.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-hint';
-    empty.textContent = 'Semua data lolos filter kualitas. Tidak ada item yang membutuhkan kurasi manual.';
+    empty.textContent = t('review.hint');
     container.append(empty);
     return;
   }
@@ -219,7 +228,7 @@ export function renderReviewList(items: any[]): void {
     typeBadge.className = 'status-badge paused';
     typeBadge.textContent = item.type;
     const title = document.createElement('strong');
-    title.textContent = `Confidence: ${(item.confidence * 100).toFixed(0)}%`;
+    title.textContent = t('review.confidence', { value: (item.confidence * 100).toFixed(0) });
     header.append(typeBadge, title);
 
     const body = document.createElement('div');
@@ -229,7 +238,7 @@ export function renderReviewList(items: any[]): void {
     const actions = document.createElement('div');
     actions.className = 'data-card-actions';
     const btnApprove = document.createElement('button');
-    btnApprove.textContent = '✓ Setujui';
+    btnApprove.textContent = t('review.approve');
     btnApprove.onclick = async () => {
       if (window.browser.dataCommand) {
         await window.browser.dataCommand('review-resolve', { reviewId: item.id, resolution: 'approved' });
@@ -238,7 +247,7 @@ export function renderReviewList(items: any[]): void {
       }
     };
     const btnReject = document.createElement('button');
-    btnReject.textContent = '✗ Tolak';
+    btnReject.textContent = t('review.reject');
     btnReject.onclick = async () => {
       if (window.browser.dataCommand) {
         await window.browser.dataCommand('review-resolve', { reviewId: item.id, resolution: 'rejected' });
@@ -263,20 +272,20 @@ export function renderCopilotResult(data: any): void {
   const header = document.createElement('div');
   header.className = 'data-card-header';
   const title = document.createElement('strong');
-  title.textContent = `Strategi: ${data.recommendedStrategy.toUpperCase()}`;
+  title.textContent = t('copilot.strategy', { strategy: data.recommendedStrategy.toUpperCase() });
   const badge = document.createElement('span');
   badge.className = data.jobReady ? 'status-badge running' : 'status-badge failed';
-  badge.textContent = `Akurasi Tes: ${data.testAccuracy}%`;
+  badge.textContent = t('copilot.accuracy', { value: data.testAccuracy });
   header.append(title, badge);
 
   const stats = document.createElement('div');
   stats.className = 'data-card-stats';
-  stats.innerHTML = `<span>Endpoints: <b>${data.discoveredEndpoints?.length || 0}</b></span><span>Sampel: <b>${data.sampleRecords?.length || 0}</b></span>`;
+  stats.innerHTML = `<span>${t('copilot.endpoints')}: <b>${data.discoveredEndpoints?.length || 0}</b></span><span>${t('copilot.samples')}: <b>${data.sampleRecords?.length || 0}</b></span>`;
 
   const btnDeploy = document.createElement('button');
   btnDeploy.className = 'primary-button';
   btnDeploy.style.marginTop = '8px';
-  btnDeploy.textContent = 'Deploy Scraper Monitor';
+  btnDeploy.textContent = t('copilot.deploy');
   btnDeploy.onclick = async () => {
     if (window.browser.dataCommand) {
       await window.browser.dataCommand('job-create', {
@@ -286,7 +295,7 @@ export function renderCopilotResult(data: any): void {
         schema: data.suggestedSchema,
         intervalMinutes: 180,
       });
-      alert('Job monitor berhasil di-deploy oleh Copilot!');
+      alert(t('copilot.deployed'));
       await refreshDataView();
     }
   };

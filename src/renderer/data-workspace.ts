@@ -1,4 +1,5 @@
-import { refreshDataView, loadNetworkRequests, loadReviewQueue, renderRecordingSteps, renderSearchResults, renderCopilotResult } from './data-render.js';
+import { refreshDataView, loadNetworkRequests, loadReviewQueue, renderRecordingSteps, renderSearchResults, renderCopilotResult, renderOmittedLabel } from './data-render.js';
+import { onLanguageChange, t } from './i18n.js';
 
 export { refreshDataView };
 
@@ -102,24 +103,36 @@ export function setupDataWorkspace(): void {
   const btnConvertScraper = document.getElementById('btn-convert-scraper') as HTMLButtonElement | null;
   let isRecording = false;
   let activeRecordingId = '';
+  let recordingName = '';
+  let recorderPhase: 'ready' | 'recording' | 'finished' = 'ready';
+
+  /** Recorder label and button follow the phase, so they can be redrawn after a language change. */
+  const renderRecorderLabels = (): void => {
+    if (recStatusLabel) recStatusLabel.textContent = recorderPhase === 'recording' ? t('recorder.recording', { name: recordingName }) : t(recorderPhase === 'finished' ? 'recorder.finished' : 'recorder.ready');
+    if (btnRecordToggle) btnRecordToggle.textContent = t(recorderPhase === 'recording' ? 'recorder.stop' : 'recorder.start');
+    renderOmittedLabel();
+  };
+  onLanguageChange(renderRecorderLabels);
+  renderOmittedLabel();
 
   btnRecordToggle?.addEventListener('click', async () => {
     if (!window.browser.dataCommand) return;
     if (!isRecording) {
-      const name = recNameInput?.value.trim() || 'Sesi Browsing';
+      const name = recNameInput?.value.trim() || t('recorder.defaultName');
       const res = await window.browser.dataCommand('record-start', { name });
       if (res.ok && res.result) {
         isRecording = true;
         activeRecordingId = (res.result as any).id;
-        if (recStatusLabel) recStatusLabel.textContent = `Merekam: ${name} (aktif)`;
-        if (btnRecordToggle) btnRecordToggle.textContent = 'Hentikan Rekam ⏹';
+        recordingName = name;
+        recorderPhase = 'recording';
+        renderRecorderLabels();
         if (btnRecordToggle) btnRecordToggle.classList.add('recording-btn');
       }
     } else {
       const res = await window.browser.dataCommand('record-stop');
       isRecording = false;
-      if (recStatusLabel) recStatusLabel.textContent = 'Perekaman Selesai';
-      if (btnRecordToggle) btnRecordToggle.textContent = 'Mulai Rekam ⏺';
+      recorderPhase = 'finished';
+      renderRecorderLabels();
       if (btnRecordToggle) btnRecordToggle.classList.remove('recording-btn');
       if (res.ok && res.result) {
         activeRecordingId = (res.result as any).id;
@@ -140,10 +153,10 @@ export function setupDataWorkspace(): void {
     await window.browser.dataCommand('record-convert', {
       recordingId: activeRecordingId,
       schema,
-      name: `Scraper dari ${recNameInput?.value.trim() || 'Rekaman'}`,
+      name: t('recorder.scraperName', { name: recNameInput?.value.trim() || t('recorder.fallbackName') }),
       intervalMinutes: 60,
     });
-    alert('Rekaman berhasil dikonversi menjadi Scraping Job!');
+    alert(t('recorder.converted'));
     // Switch to jobs subtab
     document.getElementById('data-tab-jobs')?.click();
   });
@@ -159,7 +172,7 @@ export function setupDataWorkspace(): void {
   formBuildDs?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!window.browser.dataCommand) return;
-    const name = (document.getElementById('dataset-name-input') as HTMLInputElement)?.value.trim() || 'LLM Dataset';
+    const name = (document.getElementById('dataset-name-input') as HTMLInputElement)?.value.trim() || t('datasets.defaultName');
     const minQuality = parseFloat((document.getElementById('dataset-quality-input') as HTMLInputElement)?.value || '0.5');
     const language = (document.getElementById('dataset-lang-select') as HTMLSelectElement)?.value || 'all';
 
@@ -202,7 +215,7 @@ export function setupDataWorkspace(): void {
       if (rawContract) goalContract = JSON.parse(rawContract);
     } catch {}
     const box = document.getElementById('copilot-result-box');
-    if (box) box.innerHTML = '<div class="empty-hint">Sedang menganalisis struktur halaman & menyintesis scraper...</div>';
+    if (box) { box.replaceChildren(); const hint = document.createElement('div'); hint.className = 'empty-hint'; hint.textContent = t('copilot.working'); box.append(hint); }
     const res = await window.browser.dataCommand('copilot-synthesize', { targetUrl: url, goalContract });
     if (res.ok && res.result && box) {
       renderCopilotResult(res.result);

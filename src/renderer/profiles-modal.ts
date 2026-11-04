@@ -2,6 +2,7 @@ import type { BrowserState } from '../shared/types.js';
 import type { ProfileSummary } from '../shared/profiles.js';
 import { app, command, onProfileControlsChange } from './app-state.js';
 import { element, showToast } from './dom.js';
+import { t } from './i18n.js';
 import { deleteBlocker } from './profiles-ui.js';
 import { siteDataPicker } from './site-data-picker.js';
 
@@ -15,7 +16,7 @@ function suggestCopyName(state: BrowserState, profile: ProfileSummary): string {
   const taken = new Set(state.profiles.map(p => p.name.toLocaleLowerCase()));
   const base = profile.name.slice(0, 28);
   for (let n = 1; n < 50; n++) {
-    const name = n === 1 ? `${base} (salinan)` : `${base} (salinan ${n})`;
+    const name = n === 1 ? t('profiles.copyName', { base }) : t('profiles.copyNameN', { base, n });
     if (!taken.has(name.toLocaleLowerCase())) return name;
   }
   return base + ' 2';
@@ -37,7 +38,7 @@ function inlineForm(profile: ProfileSummary, state: BrowserState): HTMLFormEleme
   const input = document.createElement('input');
   input.maxLength = 40;
   input.required = true;
-  input.setAttribute('aria-label', openForm?.kind === 'rename' ? 'Nama baru' : 'Nama profil salinan');
+  input.setAttribute('aria-label', t(openForm?.kind === 'rename' ? 'profiles.renameAria' : 'profiles.copyAria'));
   input.value = openForm?.kind === 'rename' ? profile.name : suggestCopyName(state, profile);
   form.append(input);
   let copyLogin: HTMLInputElement | null = null;
@@ -47,14 +48,14 @@ function inlineForm(profile: ProfileSummary, state: BrowserState): HTMLFormEleme
     copyLogin.type = 'checkbox';
     copyLogin.checked = true;
     const services = profile.loggedInServices?.length ? ` (${profile.loggedInServices.join(', ')})` : '';
-    label.append(copyLogin, document.createTextNode(` Salin login${services}`));
+    label.append(copyLogin, document.createTextNode(t('profiles.copyLogin', { services })));
     form.append(label);
   }
   const submit = document.createElement('button');
   submit.type = 'submit';
   submit.className = 'primary-button';
-  submit.textContent = openForm?.kind === 'rename' ? 'Simpan nama' : 'Buat salinan';
-  form.append(submit, button('Batal', 'Batal', () => { openForm = null; render(state, true); }));
+  submit.textContent = t(openForm?.kind === 'rename' ? 'profiles.saveName' : 'profiles.makeCopy');
+  form.append(submit, button(t('common.cancel'), t('common.cancel'), () => { openForm = null; render(state, true); }));
   form.addEventListener('submit', event => {
     event.preventDefault();
     const name = input.value.trim();
@@ -63,7 +64,7 @@ function inlineForm(profile: ProfileSummary, state: BrowserState): HTMLFormEleme
       : command({ action: 'duplicate-profile', profileId: profile.id, name, copyLogin: copyLogin?.checked ?? true }, FEEDBACK);
     void action.then(ok => {
       if (!ok) return;
-      showToast(openForm?.kind === 'rename' ? 'Nama profil diperbarui.' : `Profil “${name}” dibuat${copyLogin?.checked ? ' (cookie login ikut disalin)' : ''} dan langsung dibuka.`);
+      showToast(openForm?.kind === 'rename' ? t('profiles.renamed') : t('profiles.created', { name, cookies: copyLogin?.checked ? t('profiles.createdCookies') : '' }));
       openForm = null;
       if (app.current) render(app.current, true);
     });
@@ -82,12 +83,12 @@ function row(profile: ProfileSummary, state: BrowserState): HTMLLIElement {
   const badges = document.createElement('span');
   badges.className = 'profile-row-badges';
   const tags: string[] = [];
-  if (profile.id === state.activeProfileId) tags.push('Sedang dipakai');
-  if (profile.lockOwner) tags.push('Dikunci tugas AI');
-  if (profile.sharedProfiles.length > 1) tags.push('Login bersama');
-  if (profile.stealth === false) tags.push('Stealth mati');
-  if (profile.persistSessionCookies === false) tags.push('Cookie sesi tidak diingat');
-  tags.push(profile.loggedInServices?.length ? 'Login: ' + profile.loggedInServices.join(', ') : 'Belum ada login terdeteksi');
+  if (profile.id === state.activeProfileId) tags.push(t('profiles.tagActive'));
+  if (profile.lockOwner) tags.push(t('profiles.tagLocked'));
+  if (profile.sharedProfiles.length > 1) tags.push(t('profiles.tagShared'));
+  if (profile.stealth === false) tags.push(t('profiles.tagStealthOff'));
+  if (profile.persistSessionCookies === false) tags.push(t('profiles.tagSessionOff'));
+  tags.push(profile.loggedInServices?.length ? t('profiles.tagLogins', { services: profile.loggedInServices.join(', ') }) : t('profiles.tagNoLogin'));
   badges.textContent = tags.join(' · ');
   info.append(name, badges);
 
@@ -95,21 +96,17 @@ function row(profile: ProfileSummary, state: BrowserState): HTMLLIElement {
   actions.className = 'profile-row-actions';
   const isActive = profile.id === state.activeProfileId;
   actions.append(
-    button(isActive ? 'Aktif' : 'Pakai', 'Buka profil ini', () => { void command({ action: 'switch-profile', profileId: profile.id }, FEEDBACK); }, isActive ? 'Profil ini sedang dipakai.' : null),
-    button('Duplikat…', 'Buat profil baru yang membawa login profil ini', () => { openForm = { profileId: profile.id, kind: 'duplicate' }; render(state, true); }),
-    button('Ganti nama', 'Ganti nama profil', () => { openForm = { profileId: profile.id, kind: 'rename' }; render(state, true); }),
-    button('Hapus data situs…', 'Pilih dari daftar situs yang menyimpan data di profil ini, lalu hapus cookie dan penyimpanannya (seperti "Clear site data" di Chrome). Berguna bila situs terus gagal karena sesi atau penanda lama.', () => { openForm = { profileId: profile.id, kind: 'clear' }; render(state, true); }),
-    button(profile.stealth === false ? 'Stealth: mati' : 'Stealth: aktif',
-      profile.stealth === false
-        ? 'Halaman tampil apa adanya (Chromium/Electron) tanpa pemalsuan identitas browser. Klik untuk menyalakan stealth.'
-        : 'Skrip stealth memalsukan beberapa identitas browser (webdriver, plugin, window.chrome). Situs ketat seperti Shopee justru bisa mencurigai pemalsuan ini. Klik untuk mematikan; tab profil ini dimuat ulang.',
+    button(t(isActive ? 'profiles.useActive' : 'profiles.use'), t('profiles.useTitle'), () => { void command({ action: 'switch-profile', profileId: profile.id }, FEEDBACK); }, isActive ? t('profiles.useActiveReason') : null),
+    button(t('profiles.duplicate'), t('profiles.duplicateTitle'), () => { openForm = { profileId: profile.id, kind: 'duplicate' }; render(state, true); }),
+    button(t('profiles.rename'), t('profiles.renameTitle'), () => { openForm = { profileId: profile.id, kind: 'rename' }; render(state, true); }),
+    button(t('profiles.clearData'), t('profiles.clearDataTitle'), () => { openForm = { profileId: profile.id, kind: 'clear' }; render(state, true); }),
+    button(t(profile.stealth === false ? 'profiles.stealthOff' : 'profiles.stealthOn'),
+      t(profile.stealth === false ? 'profiles.stealthOffTitle' : 'profiles.stealthOnTitle'),
       () => { void command({ action: 'set-stealth', profileId: profile.id, enabled: profile.stealth === false }, FEEDBACK); }),
-    button(profile.persistSessionCookies === false ? 'Sesi: tidak diingat' : 'Sesi: diingat',
-      profile.persistSessionCookies === false
-        ? 'Cookie sesi hilang saat Hero ditutup (perilaku browser biasa). Klik agar cookie sesi diingat 30 hari supaya login tidak hilang setelah restart.'
-        : 'Cookie sesi diperpanjang 30 hari supaya login bertahan setelah restart. Kekurangannya, status sesi yang buruk (mis. verifikasi gagal) juga ikut tersimpan. Shopee selalu dikecualikan. Klik untuk mematikan.',
+    button(t(profile.persistSessionCookies === false ? 'profiles.sessionOff' : 'profiles.sessionOn'),
+      t(profile.persistSessionCookies === false ? 'profiles.sessionOffTitle' : 'profiles.sessionOnTitle'),
       () => { void command({ action: 'set-session-cookies', profileId: profile.id, enabled: profile.persistSessionCookies === false }, FEEDBACK); }),
-    button('Hapus', 'Hapus profil beserta login dan data situsnya', () => { void command({ action: 'delete-profile', profileId: profile.id }, FEEDBACK); }, deleteBlocker(state, profile.id)),
+    button(t('profiles.remove'), t('profiles.removeTitle'), () => { void command({ action: 'delete-profile', profileId: profile.id }, FEEDBACK); }, deleteBlocker(state, profile.id)),
   );
   item.append(info, actions);
   if (openForm?.profileId === profile.id) item.append(openForm.kind === 'clear'
@@ -129,6 +126,11 @@ function render(state: BrowserState, force = false): void {
 
 export function renderProfilesModal(state: BrowserState): void {
   if (!element('profiles-modal').hidden) render(state);
+}
+
+/** Redraws an open dialog after a language change. */
+export function refreshProfilesModal(): void {
+  if (!element('profiles-modal').hidden && app.current) render(app.current, true);
 }
 
 export function openProfilesModal(): void {
@@ -152,6 +154,6 @@ export function setupProfilesModal(): void {
   element('profiles-create').addEventListener('submit', event => {
     event.preventDefault();
     const input = element<HTMLInputElement>('profiles-create-name');
-    void command({ action: 'create-profile', name: input.value }, FEEDBACK).then(ok => { if (ok) { input.value = ''; showToast('Profil baru dibuat dan dibuka.'); } });
+    void command({ action: 'create-profile', name: input.value }, FEEDBACK).then(ok => { if (ok) { input.value = ''; showToast(t('profiles.createdBlank')); } });
   });
 }

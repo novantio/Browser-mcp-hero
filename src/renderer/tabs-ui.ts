@@ -1,6 +1,7 @@
 import type { BrowserState } from '../shared/types.js';
 import { app, command, reportBounds } from './app-state.js';
 import { element } from './dom.js';
+import { t } from './i18n.js';
 
 const address = (): HTMLInputElement => element<HTMLInputElement>('address');
 
@@ -42,7 +43,7 @@ export function renderTabs(state: BrowserState, previousId: string | undefined):
     select.title = tab.title;
     item.querySelector('.tab-title')!.textContent = tab.title;
     item.querySelector('.tab-glyph')!.textContent = tab.loading ? '◌' : tab.url ? '◉' : '⌂';
-    item.querySelector('.tab-close')!.setAttribute('aria-label', `Tutup ${tab.title}`);
+    item.querySelector('.tab-close')!.setAttribute('aria-label', t('tab.close', { title: tab.title }));
     if (selected && previousId !== state.activeTabId) item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   if (document.activeElement !== address() || previousId !== state.activeTabId) address().value = active.url;
@@ -50,7 +51,7 @@ export function renderTabs(state: BrowserState, previousId: string | undefined):
   element<HTMLButtonElement>('forward').disabled = !active.canGoForward;
   element<HTMLButtonElement>('reload').disabled = !active.url;
   element('reload').textContent = active.loading ? '×' : '↻';
-  element('reload').setAttribute('aria-label', active.loading ? 'Hentikan pemuatan' : 'Muat ulang');
+  element('reload').setAttribute('aria-label', active.loading ? t('nav.stop') : t('nav.reload'));
   element('welcome').hidden = Boolean(active.url);
   const certWarning = active.certificateWarning ?? null;
   element('cert-warning').hidden = !certWarning;
@@ -59,7 +60,7 @@ export function renderTabs(state: BrowserState, previousId: string | undefined):
   element('page-error-message').textContent = active.error ?? '';
   element('loading-line').hidden = !active.loading;
   element('tab-count').textContent = String(state.tabs.length);
-  element('page-status').textContent = certWarning ? 'Sertifikat tidak valid' : active.error ? 'Halaman gagal dimuat' : active.loading ? 'Memuat halaman…' : active.url || 'Tab baru';
+  element('page-status').textContent = certWarning ? t('status.certInvalid') : active.error ? t('status.loadFailed') : active.loading ? t('status.loading') : active.url || t('status.newTab');
   element('address-icon').textContent = active.url.startsWith('https:') ? '◇' : active.url ? 'ⓘ' : '⌕';
   reportBounds();
 }

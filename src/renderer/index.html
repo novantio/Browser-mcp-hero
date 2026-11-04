@@ -14,85 +14,86 @@
   <header class="browser-chrome">
     <div class="tab-row">
       <div class="wordmark"><span class="brand-mark">h<span>↗</span></span><span>hero<span class="brand-dot">.</span></span></div>
-      <div id="tabs" class="tabs" role="tablist" aria-label="Tab browser"></div>
-      <button id="new-tab" class="icon-button add-tab" aria-label="Buka tab baru" title="Tab baru (Ctrl+T)">+</button>
-      <label class="profile-picker"><span class="status-dot"></span><span>Profil</span><select id="profile-select" aria-label="Profil aktif"></select></label>
-      <button id="manage-profiles" class="panel-button" type="button" aria-haspopup="dialog" title="Kelola profil: duplikat beserta login, ganti nama, hapus (Ctrl+Shift+P)"><span aria-hidden="true">⚙</span> Kelola</button>
+      <div id="tabs" class="tabs" role="tablist" aria-label="Tab browser" data-i18n-aria="chrome.tabsLabel"></div>
+      <button id="new-tab" class="icon-button add-tab" aria-label="Buka tab baru" title="Tab baru (Ctrl+T)" data-i18n-aria="chrome.newTabAria" data-i18n-title="chrome.newTabTitle">+</button>
+      <label class="profile-picker"><span class="status-dot"></span><span data-i18n="chrome.profile">Profil</span><select id="profile-select" aria-label="Profil aktif" data-i18n-aria="chrome.profileSelectAria"></select></label>
+      <label class="profile-picker language-picker"><span aria-hidden="true">🌐</span><select id="language-select" aria-label="Bahasa" data-i18n-aria="lang.label"></select></label>
+      <button id="manage-profiles" class="panel-button" type="button" aria-haspopup="dialog" title="Kelola profil: duplikat beserta login, ganti nama, hapus (Ctrl+Shift+P)" data-i18n-title="chrome.manageTitle"><span aria-hidden="true">⚙</span> <span data-i18n="chrome.manage">Kelola</span></button>
     </div>
     <div class="navigation-row">
       <div class="navigation-buttons">
-        <button id="back" class="icon-button" aria-label="Kembali" title="Kembali (Alt+Left)">←</button>
-        <button id="forward" class="icon-button" aria-label="Maju" title="Maju (Alt+Right)">→</button>
-        <button id="reload" class="icon-button" aria-label="Muat ulang" title="Muat ulang (Ctrl+R)">↻</button>
+        <button id="back" class="icon-button" aria-label="Kembali" title="Kembali (Alt+Left)" data-i18n-aria="nav.back" data-i18n-title="nav.backTitle">←</button>
+        <button id="forward" class="icon-button" aria-label="Maju" title="Maju (Alt+Right)" data-i18n-aria="nav.forward" data-i18n-title="nav.forwardTitle">→</button>
+        <button id="reload" class="icon-button" aria-label="Muat ulang" title="Muat ulang (Ctrl+R)" data-i18n-aria="nav.reload" data-i18n-title="nav.reloadTitle">↻</button>
       </div>
       <form id="address-form" class="address-form">
         <span id="address-icon" class="address-icon" aria-hidden="true">⌕</span>
-        <input id="address" type="text" spellcheck="false" autocomplete="off" aria-label="Alamat atau pencarian" placeholder="Cari di web atau masukkan alamat">
+        <input id="address" type="text" spellcheck="false" autocomplete="off" aria-label="Alamat atau pencarian" placeholder="Cari di web atau masukkan alamat" data-i18n-aria="address.aria" data-i18n-placeholder="address.placeholder">
         <kbd>Ctrl L</kbd>
       </form>
-      <button id="toggle-media" class="panel-button media-toggle" type="button" aria-pressed="false" title="Mode hemat: muat halaman tanpa gambar dan video, teks dan komentar tetap tampil (Ctrl+Shift+L)"><span aria-hidden="true">▣</span> <span id="toggle-media-label">Gambar &amp; video: aktif</span></button>
+      <button id="toggle-media" class="panel-button media-toggle" type="button" aria-pressed="false" title="Mode hemat: muat halaman tanpa gambar dan video, teks dan komentar tetap tampil (Ctrl+Shift+L)" data-i18n-title="media.title"><span aria-hidden="true">▣</span> <span id="toggle-media-label">Gambar &amp; video: aktif</span></button>
       <button id="toggle-panel" class="panel-button" aria-expanded="true" aria-controls="side-panel" title="Sembunyikan panel samping supaya halaman penuh (Ctrl+Shift+B)"><span aria-hidden="true">◧</span> <span id="toggle-panel-label">Sembunyikan panel</span></button>
-      <button id="btn-mcp-menu" class="panel-button mcp-menu-btn" title="Pengaturan &amp; Salin Konfigurasi Integrasi MCP Server" aria-haspopup="dialog"><span aria-hidden="true">⚡</span> Integrasi MCP</button>
+      <button id="btn-mcp-menu" class="panel-button mcp-menu-btn" title="Pengaturan &amp; Salin Konfigurasi Integrasi MCP Server" data-i18n-title="mcpButton.title" aria-haspopup="dialog"><span aria-hidden="true">⚡</span> <span data-i18n="mcpButton.label">Integrasi MCP</span></button>
     </div>
     <div id="intervention-banner" class="intervention-banner" hidden>
       <div class="intervention-content">
         <span class="intervention-icon" aria-hidden="true">🤖</span>
         <div class="intervention-text">
-          <strong id="intervention-title">Tindakan Manusia Diperlukan</strong>
-          <span id="intervention-message">Website meminta verifikasi lanjutan. Silakan selesaikan di browser.</span>
+          <strong id="intervention-title" data-i18n="intervention.title">Tindakan Manusia Diperlukan</strong>
+          <span id="intervention-message" data-i18n="intervention.message">Website meminta verifikasi lanjutan. Silakan selesaikan di browser.</span>
         </div>
       </div>
-      <button id="intervention-resume" class="intervention-button">Lanjutkan Automation ↗</button>
+      <button id="intervention-resume" class="intervention-button" data-i18n="intervention.resume">Lanjutkan Automation ↗</button>
     </div>
   </header>
 
   <div class="workspace">
     <main id="browser-surface" class="browser-surface">
       <section id="welcome" class="welcome">
-        <div class="welcome-top"><span><span class="tiny-orbit"></span> RUANG JELAJAHMU</span><span>HERO / 0.3</span></div>
+        <div class="welcome-top"><span><span class="tiny-orbit"></span> <span data-i18n="welcome.top">RUANG JELAJAHMU</span></span><span>HERO / 0.3</span></div>
         <div class="welcome-body">
           <div class="hero-emblem" aria-hidden="true"><span>h</span><i>↗</i></div>
-          <p class="eyebrow">DIMULAI DARI RASA INGIN TAHU</p>
-          <h1>Ke mana kita<br>menjelajah hari ini<span>?</span></h1>
-          <p class="intro">Buka sebuah halaman. Ikuti idemu.<br>Ruang ini milikmu.</p>
+          <p class="eyebrow" data-i18n="welcome.eyebrow">DIMULAI DARI RASA INGIN TAHU</p>
+          <h1 data-i18n-html="welcome.title.html">Ke mana kita<br>menjelajah hari ini<span>?</span></h1>
+          <p class="intro" data-i18n-html="welcome.intro.html">Buka sebuah halaman. Ikuti idemu.<br>Ruang ini milikmu.</p>
           <form id="search-form" class="search-form">
             <span aria-hidden="true">⌕</span>
-            <input id="search" aria-label="Cari dari tab baru" autocomplete="off" placeholder="Cari sesuatu atau tempel alamat…">
-            <button type="submit" aria-label="Mulai menjelajah">↗</button>
+            <input id="search" aria-label="Cari dari tab baru" autocomplete="off" placeholder="Cari sesuatu atau tempel alamat…" data-i18n-aria="welcome.searchAria" data-i18n-placeholder="welcome.searchPlaceholder">
+            <button type="submit" aria-label="Mulai menjelajah" data-i18n-aria="welcome.go">↗</button>
           </form>
-          <div class="quick-links" aria-label="Pintasan situs">
+          <div class="quick-links" aria-label="Pintasan situs" data-i18n-aria="welcome.quickLinks">
             <button data-url="https://www.instagram.com"><span class="site-icon instagram">◎</span><span>Instagram</span><span class="link-arrow">↗</span></button>
             <button data-url="https://www.youtube.com"><span class="site-icon youtube">▷</span><span>YouTube</span><span class="link-arrow">↗</span></button>
             <button data-url="https://www.electronjs.org"><span class="site-icon electron">◎</span><span>Electron</span><span class="link-arrow">↗</span></button>
           </div>
         </div>
-        <div class="welcome-footer"><span><span class="status-dot"></span> Browser siap digunakan</span><span>Manusia yang memegang kendali.</span></div>
+        <div class="welcome-footer"><span><span class="status-dot"></span> <span data-i18n="welcome.ready">Browser siap digunakan</span></span><span data-i18n="welcome.human">Manusia yang memegang kendali.</span></div>
       </section>
       <section id="cert-warning" class="page-error cert-warning" hidden>
         <span class="error-symbol" aria-hidden="true">⚠</span>
-        <p class="eyebrow">KONEKSI TIDAK PRIVAT</p>
-        <h1>Sertifikat situs ini tidak valid.</h1>
-        <p>Koneksi ke <strong id="cert-host"></strong> tidak dapat diverifikasi, mirip pesan “Your connection is not private” di Chrome. Lanjutkan hanya jika Anda memercayai jaringan ini (mis. server internal).</p>
+        <p class="eyebrow" data-i18n="cert.eyebrow">KONEKSI TIDAK PRIVAT</p>
+        <h1 data-i18n="cert.title">Sertifikat situs ini tidak valid.</h1>
+        <p data-i18n-html="cert.body.html">Koneksi ke <strong id="cert-host"></strong> tidak dapat diverifikasi, mirip pesan “Your connection is not private” di Chrome. Lanjutkan hanya jika Anda memercayai jaringan ini (mis. server internal).</p>
         <div class="cert-actions">
-          <button id="cert-safe" class="ghost-button">Kembali ke aman</button>
-          <button id="cert-proceed" class="primary-button">Lanjutkan (tidak aman)</button>
+          <button id="cert-safe" class="ghost-button" data-i18n="cert.safe">Kembali ke aman</button>
+          <button id="cert-proceed" class="primary-button" data-i18n="cert.proceed">Lanjutkan (tidak aman)</button>
         </div>
       </section>
       <section id="page-error" class="page-error" hidden>
         <span class="error-symbol" aria-hidden="true">↯</span>
-        <p class="eyebrow">KONEKSI TERHENTI</p>
-        <h1>Belum sampai tujuan.</h1>
+        <p class="eyebrow" data-i18n="pageError.eyebrow">KONEKSI TERHENTI</p>
+        <h1 data-i18n="pageError.title">Belum sampai tujuan.</h1>
         <p id="page-error-message"></p>
-        <button id="retry" class="primary-button">Coba lagi ↻</button>
+        <button id="retry" class="primary-button" data-i18n="pageError.retry">Coba lagi ↻</button>
       </section>
       <div id="loading-line" class="loading-line" hidden></div>
     </main>
 
     <aside id="side-panel" class="side-panel">
-      <div class="panel-heading"><span>Ruang kerja</span><span class="panel-heading-actions"><span class="panel-tag">LOKAL</span><button id="collapse-panel" class="panel-collapse" type="button" aria-label="Sembunyikan panel samping" title="Sembunyikan panel (Ctrl+Shift+B)">»</button></span></div>
+      <div class="panel-heading"><span data-i18n="side.heading">Ruang kerja</span><span class="panel-heading-actions"><span class="panel-tag" data-i18n="side.tag">LOKAL</span><button id="collapse-panel" class="panel-collapse" type="button" aria-label="Sembunyikan panel samping" title="Sembunyikan panel (Ctrl+Shift+B)" data-i18n-aria="panel.collapseAria" data-i18n-title="panel.collapseTitle">»</button></span></div>
       <div class="panel-mode-selector">
-        <button id="view-tab-profiles" class="panel-mode-tab active" type="button">Profil & Sesi</button>
-        <button id="view-tab-data" class="panel-mode-tab" type="button">Data & AI Runtime</button>
+        <button id="view-tab-profiles" class="panel-mode-tab active" type="button" data-i18n="side.tabProfiles">Profil & Sesi</button>
+        <button id="view-tab-data" class="panel-mode-tab" type="button" data-i18n="side.tabData">Data & AI Runtime</button>
       </div>
 
       <div id="panel-profiles-view">
@@ -101,54 +102,54 @@
           <div><h2 id="active-profile-name">Default</h2><p id="session-description">Login dan data terpisah</p></div>
           <span class="status-dot"></span>
         </div>
-        <dl class="session-facts"><div><dt>Tab di profil ini</dt><dd id="tab-count">1</dd></div><div><dt>Kontrol</dt><dd id="profile-control">Manual</dd></div><div><dt>Penyimpanan</dt><dd class="persistent-label">Permanen</dd></div></dl>
+        <dl class="session-facts"><div><dt data-i18n="session.tabsHere">Tab di profil ini</dt><dd id="tab-count">1</dd></div><div><dt data-i18n="session.control">Kontrol</dt><dd id="profile-control">Manual</dd></div><div><dt data-i18n="session.storage">Penyimpanan</dt><dd class="persistent-label" data-i18n="session.permanent">Permanen</dd></div></dl>
 
-        <section class="login-tools" aria-label="Login dan berbagi sesi">
-          <div class="login-actions"><button id="open-google"><span class="google-mark" aria-hidden="true">G</span> Gmail / Google</button><button id="toggle-share" aria-expanded="false" aria-controls="share-options" title="Profil lain memakai sesi login yang sama secara langsung (logout ikut berlaku)">Pakai login bersama…</button></div>
-          <button id="open-manage-profiles" class="action-btn-full" type="button" title="Duplikat profil beserta login, ganti nama, atau hapus">⚙ Kelola profil (duplikat, ganti nama, hapus)</button>
-          <p id="sharing-status">Sesi pribadi</p>
+        <section class="login-tools" aria-label="Login dan berbagi sesi" data-i18n-aria="login.aria">
+          <div class="login-actions"><button id="open-google"><span class="google-mark" aria-hidden="true">G</span> <span data-i18n="login.google">Gmail / Google</span></button><button id="toggle-share" aria-expanded="false" aria-controls="share-options" title="Profil lain memakai sesi login yang sama secara langsung (logout ikut berlaku)" data-i18n-title="login.shareToggleTitle" data-i18n="login.shareToggle">Pakai login bersama…</button></div>
+          <button id="open-manage-profiles" class="action-btn-full" type="button" title="Duplikat profil beserta login, ganti nama, atau hapus" data-i18n-title="login.manageTitle" data-i18n="login.manage">⚙ Kelola profil (duplikat, ganti nama, hapus)</button>
+          <p id="sharing-status" data-i18n="login.own">Sesi pribadi</p>
           <div id="share-options" hidden>
-            <div class="share-heading"><span>PROFIL YANG IKUT MEMAKAI LOGIN INI</span><button id="share-all" type="button">Pilih semua</button></div>
+            <div class="share-heading"><span data-i18n="share.heading">PROFIL YANG IKUT MEMAKAI LOGIN INI</span><button id="share-all" type="button" data-i18n="share.all">Pilih semua</button></div>
             <div id="share-targets"></div>
-            <p class="share-note">Semua login situs dipakai bersama secara langsung; logout di satu profil berlaku untuk semuanya. Butuh salinan yang terpisah? Pakai <b>Kelola profil → Duplikat</b>.</p>
-            <button id="apply-share" type="button">Pakai login bersama</button>
+            <p class="share-note" data-i18n-html="share.note.html">Semua login situs dipakai bersama secara langsung; logout di satu profil berlaku untuk semuanya. Butuh salinan yang terpisah? Pakai <b>Kelola profil → Duplikat</b>.</p>
+            <button id="apply-share" type="button" data-i18n="share.apply">Pakai login bersama</button>
           </div>
-          <button id="stop-sharing" hidden>Berhenti memakai login bersama</button>
+          <button id="stop-sharing" hidden data-i18n="share.stop">Berhenti memakai login bersama</button>
         </section>
         <div class="profile-tools">
-          <div class="profile-actions"><button id="save-session" title="Data situs tersimpan otomatis; tombol ini memaksa simpan ke disk sekarang">Simpan data sekarang</button><button id="delete-profile" aria-label="Hapus profil" title="Hapus profil beserta data situs">Hapus profil</button></div>
-          <p id="storage-feedback" role="status">Data situs disimpan di perangkat.</p>
-          <form id="profile-form"><label for="profile-name">PROFIL BARU</label><div><input id="profile-name" aria-label="Nama profil baru" placeholder="Misalnya: Akun kerja" maxlength="40" required autocomplete="off"><button id="create-profile" type="submit" aria-label="Buat profil" title="Buat profil">+</button></div></form>
+          <div class="profile-actions"><button id="save-session" title="Data situs tersimpan otomatis; tombol ini memaksa simpan ke disk sekarang" data-i18n-title="profile.saveTitle" data-i18n="profile.save">Simpan data sekarang</button><button id="delete-profile" aria-label="Hapus profil" title="Hapus profil beserta data situs" data-i18n="profile.delete">Hapus profil</button></div>
+          <p id="storage-feedback" role="status" data-i18n="profile.storageNote">Data situs disimpan di perangkat.</p>
+          <form id="profile-form"><label for="profile-name" data-i18n="profile.newLabel">PROFIL BARU</label><div><input id="profile-name" aria-label="Nama profil baru" placeholder="Misalnya: Akun kerja" maxlength="40" required autocomplete="off" data-i18n-aria="profile.nameAria" data-i18n-placeholder="profile.namePlaceholder"><button id="create-profile" type="submit" aria-label="Buat profil" title="Buat profil" data-i18n-aria="profile.createAria" data-i18n-title="profile.createAria">+</button></div></form>
           <p id="profile-feedback" role="status" hidden></p>
         </div>
         <div class="section-divider"></div>
         <section class="engine-update-panel" aria-labelledby="engine-update-title">
-          <div class="section-label" id="engine-update-title">ENGINE BROWSER</div>
-          <p id="engine-versions">Membaca versi engine…</p>
-          <label class="engine-auto-label"><input type="checkbox" id="engine-auto"> Unduh pembaruan stabil otomatis</label>
-          <p id="engine-update-message" role="status">Pembaruan dipakai pada peluncuran berikutnya.</p>
-          <progress id="engine-update-progress" max="100" hidden aria-label="Progres unduhan engine"></progress>
-          <button id="engine-check" class="action-btn-full" type="button">Periksa &amp; unduh pembaruan</button>
+          <div class="section-label" id="engine-update-title" data-i18n="engine.title">ENGINE BROWSER</div>
+          <p id="engine-versions" data-i18n="engine.reading">Membaca versi engine…</p>
+          <label class="engine-auto-label"><input type="checkbox" id="engine-auto"> <span data-i18n="engine.auto">Unduh pembaruan stabil otomatis</span></label>
+          <p id="engine-update-message" role="status" data-i18n="engine.defaultMessage">Pembaruan dipakai pada peluncuran berikutnya.</p>
+          <progress id="engine-update-progress" max="100" hidden aria-label="Progres unduhan engine" data-i18n-aria="engine.progressAria"></progress>
+          <button id="engine-check" class="action-btn-full" type="button" data-i18n="engine.check">Periksa &amp; unduh pembaruan</button>
         </section>
 
-        <div class="section-label">AI BROWSER RUNTIME <span id="mcp-status-badge" class="runtime-badge">MENGHUBUNGKAN</span></div>
+        <div class="section-label"><span data-i18n="runtime.title">AI BROWSER RUNTIME</span> <span id="mcp-status-badge" class="runtime-badge" data-i18n="runtime.badgeConnecting">MENGHUBUNGKAN</span></div>
         <div class="ai-runtime-panel">
           <div class="runtime-status-bar">
             <div class="runtime-status-dot"></div>
             <div class="runtime-status-info">
-              <span class="runtime-title" id="runtime-title">Menyiapkan koneksi AI</span>
+              <span class="runtime-title" id="runtime-title" data-i18n="runtime.statusConnecting">Menyiapkan koneksi AI</span>
               <span class="runtime-sub" id="runtime-endpoint">127.0.0.1 (Local RPC)</span>
             </div>
           </div>
-          <button id="btn-open-mcp-modal" class="action-btn-full mcp-action-btn" type="button"><span aria-hidden="true">📋</span> Salin Konfigurasi MCP</button>
+          <button id="btn-open-mcp-modal" class="action-btn-full mcp-action-btn" type="button"><span aria-hidden="true">📋</span> <span data-i18n="runtime.copyConfig">Salin Konfigurasi MCP</span></button>
           <div id="task-list" class="task-list" aria-live="polite"></div>
           <div class="activity-section">
             <div class="activity-header">
-              <span>AKTIVITAS AI TERAKHIR</span>
+              <span data-i18n="activity.title">AKTIVITAS AI TERAKHIR</span>
               <span id="activity-counter" class="activity-count">0 aksi</span>
             </div>
             <div id="activity-list" class="activity-list">
-              <div class="activity-empty">Belum ada aktivitas. AI Agent siap berinteraksi melalui MCP.</div>
+              <div class="activity-empty" data-i18n="activity.empty">Belum ada aktivitas. AI Agent siap berinteraksi melalui MCP.</div>
             </div>
           </div>
         </div>
@@ -156,124 +157,124 @@
 
       <div id="panel-data-view" hidden>
         <div class="data-sub-tabs">
-          <button id="data-tab-jobs" class="data-sub-tab active" type="button">Jobs</button>
-          <button id="data-tab-copilot" class="data-sub-tab" type="button">Copilot</button>
-          <button id="data-tab-network" class="data-sub-tab" type="button">Network</button>
-          <button id="data-tab-review" class="data-sub-tab" type="button">Review</button>
-          <button id="data-tab-recorder" class="data-sub-tab" type="button">Recorder</button>
-          <button id="data-tab-datasets" class="data-sub-tab" type="button">Datasets</button>
-          <button id="data-tab-search" class="data-sub-tab" type="button">Search</button>
+          <button id="data-tab-jobs" class="data-sub-tab active" type="button" data-i18n="data.tabJobs">Jobs</button>
+          <button id="data-tab-copilot" class="data-sub-tab" type="button" data-i18n="data.tabCopilot">Copilot</button>
+          <button id="data-tab-network" class="data-sub-tab" type="button" data-i18n="data.tabNetwork">Network</button>
+          <button id="data-tab-review" class="data-sub-tab" type="button" data-i18n="data.tabReview">Review</button>
+          <button id="data-tab-recorder" class="data-sub-tab" type="button" data-i18n="data.tabRecorder">Recorder</button>
+          <button id="data-tab-datasets" class="data-sub-tab" type="button" data-i18n="data.tabDatasets">Datasets</button>
+          <button id="data-tab-search" class="data-sub-tab" type="button" data-i18n="data.tabSearch">Search</button>
         </div>
 
         <div id="data-section-copilot" class="data-section" hidden>
           <div class="copilot-box">
-            <label>TARGET URL</label>
+            <label data-i18n="copilot.targetLabel">TARGET URL</label>
             <input id="copilot-url-input" placeholder="https://news.ycombinator.com">
-            <label>GOAL CONTRACT (JSON / KEY-VALUE)</label>
+            <label data-i18n="copilot.contractLabel">GOAL CONTRACT (JSON / KEY-VALUE)</label>
             <textarea id="copilot-contract-input" rows="3" placeholder='{"title": "string", "author": "string", "points": "integer"}'></textarea>
-            <button id="btn-copilot-run" class="action-btn-full" type="button">⚡ Analisis &amp; Sintesis Scraper</button>
+            <button id="btn-copilot-run" class="action-btn-full" type="button" data-i18n="copilot.run">⚡ Analisis &amp; Sintesis Scraper</button>
           </div>
           <div id="copilot-result-box" class="data-card-list" style="margin-top: 10px;">
-            <div class="empty-hint">Masukkan target dan kontrak data untuk membiarkan Copilot menyintesis skema otomatis.</div>
+            <div class="empty-hint" data-i18n="copilot.hint">Masukkan target dan kontrak data untuk membiarkan Copilot menyintesis skema otomatis.</div>
           </div>
         </div>
 
         <div id="data-section-network" class="data-section" hidden>
           <div class="network-filter-row">
-            <input id="network-filter-input" placeholder="Filter URL / API..." style="margin-bottom: 8px;">
-            <button id="btn-refresh-network" class="primary-button" type="button" style="width: 100%;">Refresh Network</button>
+            <input id="network-filter-input" placeholder="Filter URL / API..." data-i18n-placeholder="network.filterPlaceholder" style="margin-bottom: 8px;">
+            <button id="btn-refresh-network" class="primary-button" type="button" style="width: 100%;" data-i18n="network.refresh">Refresh Network</button>
           </div>
           <div id="network-requests-list" class="data-card-list" style="margin-top: 8px;">
-            <div class="empty-hint">Belum ada pertukaran API yang tersadap. Buka halaman web untuk menyadap endpoint.</div>
+            <div class="empty-hint" data-i18n="network.hintInitial">Belum ada pertukaran API yang tersadap. Buka halaman web untuk menyadap endpoint.</div>
           </div>
         </div>
 
         <div id="data-section-review" class="data-section" hidden>
           <div class="data-stats-row">
-            <div class="data-stat"><span id="stat-review-pending">0</span><small>Pending</small></div>
-            <div class="data-stat"><span id="stat-review-approved">0</span><small>Approved</small></div>
-            <div class="data-stat"><span id="stat-review-rejected">0</span><small>Rejected</small></div>
+            <div class="data-stat"><span id="stat-review-pending">0</span><small data-i18n="review.pending">Pending</small></div>
+            <div class="data-stat"><span id="stat-review-approved">0</span><small data-i18n="review.approved">Approved</small></div>
+            <div class="data-stat"><span id="stat-review-rejected">0</span><small data-i18n="review.rejected">Rejected</small></div>
           </div>
           <div id="review-items-list" class="data-card-list">
-            <div class="empty-hint">Semua data lolos filter kualitas. Tidak ada item yang membutuhkan kurasi manual.</div>
+            <div class="empty-hint" data-i18n="review.hint">Semua data lolos filter kualitas. Tidak ada item yang membutuhkan kurasi manual.</div>
           </div>
         </div>
 
         <div id="data-section-jobs" class="data-section">
           <div class="data-stats-row">
-            <div class="data-stat"><span id="stat-jobs-count">0</span><small>Jobs</small></div>
-            <div class="data-stat"><span id="stat-records-count">0</span><small>Records</small></div>
-            <div class="data-stat"><span id="stat-active-count">0</span><small>Active</small></div>
+            <div class="data-stat"><span id="stat-jobs-count">0</span><small data-i18n="jobs.statJobs">Jobs</small></div>
+            <div class="data-stat"><span id="stat-records-count">0</span><small data-i18n="jobs.statRecords">Records</small></div>
+            <div class="data-stat"><span id="stat-active-count">0</span><small data-i18n="jobs.statActive">Active</small></div>
           </div>
-          <button id="btn-toggle-new-job" class="action-btn-full" type="button">+ Buat Scraping Job</button>
+          <button id="btn-toggle-new-job" class="action-btn-full" type="button" data-i18n="jobs.new">+ Buat Scraping Job</button>
           <form id="new-job-form" class="data-form" hidden>
-            <label>NAMA JOB</label>
+            <label data-i18n="jobs.nameLabel">NAMA JOB</label>
             <input id="job-name-input" placeholder="Brand Monitoring" required>
-            <label>TARGET URL</label>
+            <label data-i18n="jobs.targetLabel">TARGET URL</label>
             <input id="job-target-input" placeholder="https://news.ycombinator.com" required>
-            <label>ROW SELECTOR (CSS)</label>
+            <label data-i18n="jobs.rowLabel">ROW SELECTOR (CSS)</label>
             <input id="job-row-input" placeholder="article" value="article">
-            <label>FIELDS (path:selector)</label>
+            <label data-i18n="jobs.fieldsLabel">FIELDS (path:selector)</label>
             <input id="job-field-input" placeholder="title:h2,link:a" value="title:h2,link:a">
-            <label>INTERVAL (MENIT)</label>
-            <input id="job-interval-input" type="number" placeholder="60 (opsional)">
+            <label data-i18n="jobs.intervalLabel">INTERVAL (MENIT)</label>
+            <input id="job-interval-input" type="number" placeholder="60 (opsional)" data-i18n-placeholder="jobs.intervalPlaceholder">
             <div class="form-btn-row">
-              <button id="btn-submit-job" type="submit" class="primary-button">Simpan Job</button>
-              <button id="btn-cancel-job" type="button" class="cancel-btn">Batal</button>
+              <button id="btn-submit-job" type="submit" class="primary-button" data-i18n="jobs.save">Simpan Job</button>
+              <button id="btn-cancel-job" type="button" class="cancel-btn" data-i18n="common.cancel">Batal</button>
             </div>
           </form>
           <div id="jobs-container" class="data-card-list">
-            <div class="empty-hint">Belum ada job. Buat job scraping baru atau rekam sesi.</div>
+            <div class="empty-hint" data-i18n="jobs.hintInitial">Belum ada job. Buat job scraping baru atau rekam sesi.</div>
           </div>
         </div>
 
         <div id="data-section-recorder" class="data-section" hidden>
           <div class="recorder-status-box">
             <span class="recorder-dot"></span>
-            <span id="recorder-label">Recorder Siap</span>
+            <span id="recorder-label" data-i18n="recorder.ready">Recorder Siap</span>
           </div>
           <div class="recorder-actions-box">
-            <input id="rec-name-input" placeholder="Nama alur (misal: Cari Toko)">
-            <button id="btn-record-toggle" type="button" class="primary-button">Mulai Rekam ⏺</button>
+            <input id="rec-name-input" placeholder="Nama alur (misal: Cari Toko)" data-i18n-placeholder="recorder.namePlaceholder">
+            <button id="btn-record-toggle" type="button" class="primary-button" data-i18n="recorder.start">Mulai Rekam ⏺</button>
           </div>
-          <div class="section-label">LANGKAH TEREKAM <span id="rec-omitted-count">0 dilewati</span></div>
+          <div class="section-label"><span data-i18n="recorder.stepsLabel">LANGKAH TEREKAM</span> <span id="rec-omitted-count">0 dilewati</span></div>
           <div id="recorder-steps-box" class="steps-box">
-            <div class="empty-hint">Belum ada langkah. Klik "Mulai Rekam" lalu jelajahi web di browser. Input password otomatis disaring.</div>
+            <div class="empty-hint" data-i18n="recorder.hint">Belum ada langkah. Klik "Mulai Rekam" lalu jelajahi web di browser. Input password otomatis disaring.</div>
           </div>
-          <button id="btn-convert-scraper" class="action-btn-full" type="button" disabled>Konversi Jadi Scraping Job ↗</button>
+          <button id="btn-convert-scraper" class="action-btn-full" type="button" disabled data-i18n="recorder.convert">Konversi Jadi Scraping Job ↗</button>
         </div>
 
         <div id="data-section-datasets" class="data-section" hidden>
-          <button id="btn-toggle-build-dataset" class="action-btn-full" type="button">+ Build Dataset LLM</button>
+          <button id="btn-toggle-build-dataset" class="action-btn-full" type="button" data-i18n="datasets.build">+ Build Dataset LLM</button>
           <form id="build-dataset-form" class="data-form" hidden>
-            <label>NAMA DATASET</label>
+            <label data-i18n="datasets.nameLabel">NAMA DATASET</label>
             <input id="dataset-name-input" placeholder="Dataset Llama V1" required>
-            <label>MINIMAL KUALITAS (0.0 - 1.0)</label>
+            <label data-i18n="datasets.qualityLabel">MINIMAL KUALITAS (0.0 - 1.0)</label>
             <input id="dataset-quality-input" type="number" step="0.05" value="0.5">
-            <label>FILTER BAHASA</label>
-            <select id="dataset-lang-select"><option value="all">Semua Bahasa</option><option value="id">Bahasa Indonesia</option><option value="en">English</option></select>
-            <button type="submit" class="primary-button">Jalankan Pipeline ⚡</button>
+            <label data-i18n="datasets.languageLabel">FILTER BAHASA</label>
+            <select id="dataset-lang-select"><option value="all" data-i18n="datasets.langAll">Semua Bahasa</option><option value="id" data-i18n="datasets.langId">Bahasa Indonesia</option><option value="en" data-i18n="datasets.langEn">English</option></select>
+            <button type="submit" class="primary-button" data-i18n="datasets.run">Jalankan Pipeline ⚡</button>
           </form>
           <div id="datasets-container" class="data-card-list">
-            <div class="empty-hint">Belum ada dataset. Bangun dataset dari rekaman scraping.</div>
+            <div class="empty-hint" data-i18n="datasets.hintInitial">Belum ada dataset. Bangun dataset dari rekaman scraping.</div>
           </div>
         </div>
 
         <div id="data-section-search" class="data-section" hidden>
           <form id="fts-search-form" class="search-mini-form">
-            <input id="fts-search-input" placeholder="Cari teks di seluruh record...">
+            <input id="fts-search-input" placeholder="Cari teks di seluruh record..." data-i18n-placeholder="search.placeholder">
             <button type="submit">⌕</button>
           </form>
           <div id="search-results-box" class="data-card-list">
-            <div class="empty-hint">Masukkan kata kunci untuk mencari di database akuisisi lokal.</div>
+            <div class="empty-hint" data-i18n="search.hintInitial">Masukkan kata kunci untuk mencari di database akuisisi lokal.</div>
           </div>
         </div>
       </div>
 
-      <div class="panel-bottom"><span class="shortcut-heading">SEDIKIT PINTASAN</span><div><span>Tab baru</span><kbd>Ctrl T</kbd></div><div><span>Pilih alamat</span><kbd>Ctrl L</kbd></div><div><span>Tutup tab</span><kbd>Ctrl W</kbd></div><p>Hero Browser <span>Profil persisten</span></p></div>
+      <div class="panel-bottom"><span class="shortcut-heading" data-i18n="shortcuts.heading">SEDIKIT PINTASAN</span><div><span data-i18n="shortcuts.newTab">Tab baru</span><kbd>Ctrl T</kbd></div><div><span data-i18n="shortcuts.pickAddress">Pilih alamat</span><kbd>Ctrl L</kbd></div><div><span data-i18n="shortcuts.closeTab">Tutup tab</span><kbd>Ctrl W</kbd></div><p>Hero Browser <span data-i18n="shortcuts.footer">Profil persisten</span></p></div>
     </aside>
   </div>
-  <footer class="status-bar"><span id="page-status" role="status">Tab baru</span><span>HERO BROWSER <span class="footer-separator">/</span> HUMAN FIRST</span></footer>
+  <footer class="status-bar"><span id="page-status" role="status" data-i18n="status.newTab">Tab baru</span><span>HERO BROWSER <span class="footer-separator">/</span> HUMAN FIRST</span></footer>
   <div id="toast" role="alert" hidden></div>
 
   <!-- Modal Dialog: Integrasi MCP & AI Agent -->
@@ -283,11 +284,11 @@
         <div class="modal-title-wrap">
           <span class="modal-icon" aria-hidden="true">⚡</span>
           <div>
-            <h2 id="mcp-modal-title">Integrasi MCP &amp; AI Agent</h2>
-            <p class="modal-subtitle">Hubungkan Hero Browser ke Claude Desktop, Cursor, Antigravity, Cline, atau Agent AI Anda.</p>
+            <h2 id="mcp-modal-title" data-i18n="mcp.title">Integrasi MCP &amp; AI Agent</h2>
+            <p class="modal-subtitle" data-i18n="mcp.subtitle">Hubungkan Hero Browser ke Claude Desktop, Cursor, Antigravity, Cline, atau Agent AI Anda.</p>
           </div>
         </div>
-        <button id="close-mcp-modal" class="modal-close-button" aria-label="Tutup dialog" title="Tutup (Esc)">✕</button>
+        <button id="close-mcp-modal" class="modal-close-button" aria-label="Tutup dialog" title="Tutup (Esc)" data-i18n-aria="common.closeDialog" data-i18n-title="common.closeTitle">✕</button>
       </div>
       <div class="modal-body">
         <div class="mcp-client-tabs">
@@ -299,8 +300,8 @@
         <div class="mcp-code-container">
           <div class="code-header">
             <span id="mcp-config-filename" class="code-filename">claude_desktop_config.json</span>
-            <button id="btn-copy-mcp-config" class="copy-code-btn" type="button" title="Salin ke clipboard">
-              <span id="copy-icon" aria-hidden="true">📋</span> <span id="copy-text">Salin JSON</span>
+            <button id="btn-copy-mcp-config" class="copy-code-btn" type="button" title="Salin ke clipboard" data-i18n-title="mcp.copyTitle">
+              <span id="copy-icon" aria-hidden="true">📋</span> <span id="copy-text" data-i18n="mcp.copyJson">Salin JSON</span>
             </button>
           </div>
           <pre><code id="mcp-code-display" class="code-block"></code></pre>
@@ -308,18 +309,18 @@
 
         <div class="mcp-info-box">
           <div class="info-item">
-            <strong>Lokasi File:</strong>
+            <strong data-i18n="mcp.locationLabel">Lokasi File:</strong>
             <span id="mcp-config-location">%APPDATA%\Claude\claude_desktop_config.json</span>
           </div>
           <div class="info-item">
-            <strong>Total Tool:</strong>
-            <span>113 tool (34 aktif secara default di preset core; agent bisa membuka semuanya dengan browser_set_tool_preset)</span>
+            <strong data-i18n="mcp.toolsLabel">Total Tool:</strong>
+            <span data-i18n="mcp.toolsValue">113 tool (34 aktif secara default di preset core; agent bisa membuka semuanya dengan browser_set_tool_preset)</span>
           </div>
         </div>
       </div>
       <div class="modal-footer">
-        <span class="modal-footer-hint">💡 Tip: Setelah menyimpan konfigurasi di aplikasi AI pilihan Anda, restart aplikasi tersebut untuk mulai menggunakan Hero Browser.</span>
-        <button id="btn-done-mcp-modal" class="primary-button" type="button">Selesai</button>
+        <span class="modal-footer-hint" data-i18n="mcp.tip">💡 Tip: Setelah menyimpan konfigurasi di aplikasi AI pilihan Anda, restart aplikasi tersebut untuk mulai menggunakan Hero Browser.</span>
+        <button id="btn-done-mcp-modal" class="primary-button" type="button" data-i18n="common.done">Selesai</button>
       </div>
     </div>
   </div>
@@ -330,23 +331,23 @@
         <div class="modal-title-wrap">
           <span class="modal-icon" aria-hidden="true">◈</span>
           <div>
-            <h2 id="profiles-modal-title">Kelola profil</h2>
-            <p class="modal-subtitle">Setiap profil punya login, cookie, dan data situs sendiri. Duplikat untuk membuat profil baru yang membawa login profil asal.</p>
+            <h2 id="profiles-modal-title" data-i18n="profiles.title">Kelola profil</h2>
+            <p class="modal-subtitle" data-i18n="profiles.subtitle">Setiap profil punya login, cookie, dan data situs sendiri. Duplikat untuk membuat profil baru yang membawa login profil asal.</p>
           </div>
         </div>
-        <button id="close-profiles-modal" class="modal-close-button" aria-label="Tutup dialog" title="Tutup (Esc)">✕</button>
+        <button id="close-profiles-modal" class="modal-close-button" aria-label="Tutup dialog" title="Tutup (Esc)" data-i18n-aria="common.closeDialog" data-i18n-title="common.closeTitle">✕</button>
       </div>
       <div class="modal-body">
-        <ul id="profiles-list" class="profiles-list" aria-label="Daftar profil"></ul>
+        <ul id="profiles-list" class="profiles-list" aria-label="Daftar profil" data-i18n-aria="profiles.listAria"></ul>
         <form id="profiles-create" class="profiles-create">
-          <label for="profiles-create-name">Profil kosong baru</label>
-          <div><input id="profiles-create-name" placeholder="Misalnya: Akun kerja" maxlength="40" required autocomplete="off"><button type="submit" class="primary-button">Buat</button></div>
+          <label for="profiles-create-name" data-i18n="profiles.createLabel">Profil kosong baru</label>
+          <div><input id="profiles-create-name" placeholder="Misalnya: Akun kerja" maxlength="40" required autocomplete="off" data-i18n-placeholder="profile.namePlaceholder"><button type="submit" class="primary-button" data-i18n="profiles.create">Buat</button></div>
         </form>
         <p id="profiles-feedback" class="profiles-feedback" role="status" hidden></p>
       </div>
       <div class="modal-footer">
-        <span class="modal-footer-hint">💡 Duplikat menyalin cookie login (Google, TikTok, dll.) ke profil baru yang terpisah. Karena akunnya sama, logout di satu profil bisa ikut mengakhiri login di profil lainnya.</span>
-        <button id="done-profiles-modal" class="primary-button" type="button">Selesai</button>
+        <span class="modal-footer-hint" data-i18n="profiles.tip">💡 Duplikat menyalin cookie login (Google, TikTok, dll.) ke profil baru yang terpisah. Karena akunnya sama, logout di satu profil bisa ikut mengakhiri login di profil lainnya.</span>
+        <button id="done-profiles-modal" class="primary-button" type="button" data-i18n="common.done">Selesai</button>
       </div>
     </div>
   </div>

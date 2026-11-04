@@ -1,4 +1,5 @@
 import { command, reportBounds } from './app-state.js';
+import { t } from './i18n.js';
 
 /** Banner shown when an AI task needs the human (CAPTCHA, login, MFA). */
 export function setupIntervention(): void {
@@ -21,8 +22,8 @@ export function setupIntervention(): void {
         const isCaptcha = (req.reason || '').toLowerCase().includes('captcha') || (req.message || '').toLowerCase().includes('captcha');
         const icon = banner.querySelector('.intervention-icon') as HTMLElement | null;
         if (icon) icon.textContent = isCaptcha ? '🧩' : '🤖';
-        if (bannerTitle) bannerTitle.textContent = req.reason || 'Tindakan Manusia Diperlukan';
-        if (bannerMessage) bannerMessage.textContent = req.message || 'Selesaikan tindakan di browser lalu klik tombol lanjutkan.';
+        if (bannerTitle) bannerTitle.textContent = req.reason || t('intervention.title');
+        if (bannerMessage) bannerMessage.textContent = req.message || t('intervention.fallbackMessage');
         banner.hidden = false;
       } else {
         activeInterventionTaskId = null;

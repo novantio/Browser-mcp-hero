@@ -1,6 +1,7 @@
 import type { BrowserState } from '../shared/types.js';
 import { app } from './app-state.js';
 import { element, showError } from './dom.js';
+import { t, type MessageKey } from './i18n.js';
 
 /** Engine updater card and AI runtime status (MCP connection, recent tasks). */
 export function renderStatus(state: BrowserState): void {
@@ -18,18 +19,19 @@ export function renderStatus(state: BrowserState): void {
   }
 
   const ready = state.mcpStatus === 'ready';
-  element('mcp-status-badge').textContent = ready ? 'MCP AKTIF' : state.mcpStatus === 'failed' ? 'KONEKSI GAGAL' : 'MENGHUBUNGKAN';
+  element('mcp-status-badge').textContent = t(ready ? 'runtime.badgeReady' : state.mcpStatus === 'failed' ? 'runtime.badgeFailed' : 'runtime.badgeConnecting');
   element('mcp-status-badge').classList.toggle('active', ready);
-  element('runtime-title').textContent = ready ? 'Siap menerima tugas' : state.mcpStatus === 'failed' ? 'Buka ulang untuk mencoba koneksi' : 'Menyiapkan koneksi AI';
+  element('runtime-title').textContent = t(ready ? 'runtime.statusReady' : state.mcpStatus === 'failed' ? 'runtime.statusFailed' : 'runtime.statusConnecting');
   const taskList = element('task-list');
   taskList.replaceChildren();
-  const labels: Record<string, string> = { RUNNING: 'Berjalan', PAUSED: 'Dijeda', WAITING_FOR_HUMAN: 'Menunggu kamu', RESUMING: 'Melanjutkan', COMPLETED: 'Selesai', FAILED: 'Gagal', CANCELLED: 'Dibatalkan' };
+  const known = ['RUNNING', 'PAUSED', 'WAITING_FOR_HUMAN', 'RESUMING', 'COMPLETED', 'FAILED', 'CANCELLED'];
+  const statusLabel = (status: string): string => (known.includes(status) ? t(`task.${status}` as MessageKey) : status);
   for (const task of [...(state.tasks || [])].reverse().slice(0, 10)) {
     const item = document.createElement('div');
     item.className = 'task-item';
     item.dataset.taskId = task.id;
     const name = state.profiles.find(profile => profile.id === task.profileId)?.name || task.profileId;
-    item.textContent = name + ' · ' + (labels[task.status] || task.status);
+    item.textContent = name + ' · ' + statusLabel(task.status);
     item.title = task.id;
     taskList.append(item);
   }
@@ -37,10 +39,10 @@ export function renderStatus(state: BrowserState): void {
 
 export function setupEngineControls(render: (state: BrowserState) => void): void {
   element('engine-check').addEventListener('click', () => {
-    void window.browser.engineCommand('check').then(engineUpdate => { if (app.current) render({ ...app.current, engineUpdate }); }).catch(() => showError('Pembaruan belum dapat diperiksa.'));
+    void window.browser.engineCommand('check').then(engineUpdate => { if (app.current) render({ ...app.current, engineUpdate }); }).catch(() => showError(t('engine.checkFailed')));
   });
   element('engine-auto').addEventListener('change', () => {
     const action = element<HTMLInputElement>('engine-auto').checked ? 'enable' : 'disable';
-    void window.browser.engineCommand(action).then(engineUpdate => { if (app.current) render({ ...app.current, engineUpdate }); }).catch(() => showError('Pengaturan pembaruan belum tersimpan.'));
+    void window.browser.engineCommand(action).then(engineUpdate => { if (app.current) render({ ...app.current, engineUpdate }); }).catch(() => showError(t('engine.saveFailed')));
   });
 }

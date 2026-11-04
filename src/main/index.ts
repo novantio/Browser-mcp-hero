@@ -73,6 +73,7 @@ ipcMain.handle('browser:engine-command', (event, action: unknown) => {
   return engineUpdater.setEnabled(action === 'enable');
 });
 
+ipcMain.handle('browser:language-hint', event => { requireTrustedSender(event); return process.env.HERO_LANG || app.getLocale(); });
 ipcMain.handle('browser:state', event => runtimeState(requireTrustedSender(event)));
 ipcMain.handle('browser:command', async (event, value: unknown): Promise<CommandResult> => {
   let ownsCommand = false;

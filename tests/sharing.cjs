@@ -25,7 +25,7 @@ render();
   const server = createServer((_req, res) => { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(fixture); });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = 'http://127.0.0.1:' + server.address().port;
-  const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+  const env = { ...process.env, HERO_LANG: 'id' }; delete env.ELECTRON_RUN_AS_NODE;
   let app, window;
   const errors = [];
   async function launch() {

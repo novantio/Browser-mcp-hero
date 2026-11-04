@@ -1,4 +1,5 @@
 import { element, showToast } from './dom.js';
+import { t } from './i18n.js';
 
 /** Dialog that shows and copies the MCP client configuration. */
 export function setupMcpConfigModal(): void {
@@ -55,7 +56,7 @@ export function setupMcpConfigModal(): void {
       const script = mcpConfigData?.mcpScriptPath || 'D:/project/node/2026/Browser-mcp-hero/dist/mcp/index.js';
       codeDisplay.textContent = `node "${script}"`;
       if (codeFilename) codeFilename.textContent = 'Command CLI';
-      if (configLocation) configLocation.textContent = 'Jalankan langsung di terminal atau subproses AI Agent';
+      if (configLocation) configLocation.textContent = t('mcp.cliLocation');
     }
 
     tabClaude?.classList.toggle('active', activeMode === 'claude');
@@ -127,12 +128,12 @@ export function setupMcpConfigModal(): void {
 
     if (btnCopy && copyText && copyIcon) {
       btnCopy.classList.add('copied');
-      copyText.textContent = 'Tersalin!';
+      copyText.textContent = t('mcp.copied');
       copyIcon.textContent = '✓';
-      showToast('Konfigurasi MCP berhasil disalin ke clipboard!');
+      showToast(t('mcp.copiedToast'));
       setTimeout(() => {
         btnCopy.classList.remove('copied');
-        copyText.textContent = 'Salin JSON';
+        copyText.textContent = t('mcp.copyJson');
         copyIcon.textContent = '📋';
       }, 2500);
     }

@@ -13,6 +13,7 @@ const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio
   // Engine tools are outside the default core preset.
   const env = { ...process.env, HERO_ENGINE_UPDATES: '0', HERO_ENGINE_HOME: engineHome, HERO_USER_DATA_DIR: userData, HERO_TOOL_PROFILE: 'all' };
   delete env.ELECTRON_RUN_AS_NODE;
+  env.HERO_LANG = 'id';
   let app, client;
   const errors = [];
   async function launch(executablePath) {

@@ -1,4 +1,13 @@
 import type { ActivityEvent } from '../shared/types.js';
+import { t } from './i18n.js';
+
+let activityCount = 0;
+
+/** Redraws the counter text (also after a language change). */
+export function refreshActivityCounter(): void {
+  const counter = document.getElementById('activity-counter');
+  if (counter) counter.textContent = t('activity.count', { count: activityCount });
+}
 
 function formatActionTag(action: string): string {
   if (action === 'tabs.navigate') return 'NAV';
@@ -16,13 +25,12 @@ function formatActionTag(action: string): string {
 
 /** Live feed of the latest AI actions in the side panel. */
 export function setupActivityFeed(): void {
-  let activityCount = 0;
+  refreshActivityCounter();
   const activityList = document.getElementById('activity-list');
-  const activityCounter = document.getElementById('activity-counter');
   if (activityList && window.browser.onActivity) {
     window.browser.onActivity((event: ActivityEvent) => {
       activityCount++;
-      if (activityCounter) activityCounter.textContent = `${activityCount} aksi`;
+      refreshActivityCounter();
       const emptyEl = activityList.querySelector('.activity-empty');
       if (emptyEl) emptyEl.remove();
   

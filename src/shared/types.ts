@@ -115,6 +115,8 @@ export interface BrowserAPI {
   onFocusAddress(listener: () => void): () => void;
   onHumanIntervention(listener: (req: HumanInterventionRequest | null) => void): () => void;
   onActivity(listener: (event: ActivityEvent) => void): () => void;
+  /** Locale hint for the first-run UI language (HERO_LANG env, else the OS locale). */
+  getLanguageHint?(): Promise<string>;
   getMcpConfig?(): Promise<McpIntegrationConfig>;
   copyToClipboard?(text: string): Promise<boolean>;
   onOpenMcpModal?(listener: () => void): () => void;

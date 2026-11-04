@@ -24,6 +24,7 @@ const path = require('node:path');
   const base = 'http://127.0.0.1:' + server.address().port;
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
+  env.HERO_LANG = 'id'; // the assertions below match the Indonesian UI text
   let app;
   try {
     app = await electron.launch({ args: ['.', '--user-data-dir=' + path.resolve('test-results/electron-profile')], env, timeout: 30000 });
