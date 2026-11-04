@@ -1,5 +1,6 @@
-// Regenerates the README screenshots in docs/images/ from the real app.
-//   npm run build && node scripts/capture-screenshots.cjs
+// Regenerates the README screenshots in docs/images/ from the real app, once per UI language:
+//   hero-<name>.png (English), hero-<name>.id.png (Indonesian), hero-<name>.zh.png (Chinese).
+//   npm run build && node scripts/capture-screenshots.cjs [en|id|zh ...]
 // Uses a throw-away user-data dir and a local fixture page, so no real
 // profile, login or personal data can end up in an image.
 const { _electron: electron } = require('playwright');
@@ -9,7 +10,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const out = path.resolve(__dirname, '..', 'docs', 'images');
-const profileDir = path.join(os.tmpdir(), 'hero-shots-' + process.pid);
+const RUNS = { en: '', id: '.id', zh: '.zh' };
+const requested = process.argv.slice(2).filter(lang => lang in RUNS);
+const languages = requested.length ? requested : Object.keys(RUNS);
 
 const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Weekly market digest</title>
 <style>
@@ -33,19 +36,17 @@ const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <div class="row"><span>Browser runtimes for AI: what changed</span><span class="tag">Tech</span></div>
 <div class="row"><span>Why verification steps stay human</span><span class="tag">Opinion</span></div></main></body></html>`;
 
-(async () => {
-  mkdirSync(out, { recursive: true });
-  const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(page); });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const base = 'http://127.0.0.1:' + server.address().port;
-  const env = { ...process.env };
+async function captureLanguage(lang, base) {
+  const suffix = RUNS[lang];
+  const profileDir = path.join(os.tmpdir(), `hero-shots-${lang}-${process.pid}`);
+  const env = { ...process.env, HERO_LANG: lang };
   delete env.ELECTRON_RUN_AS_NODE;
   let app;
   try {
     app = await electron.launch({ args: ['.', '--user-data-dir=' + profileDir], env, timeout: 30000 });
     const win = await app.firstWindow();
     app.context().setDefaultTimeout(10000);
-    await win.getByRole('heading', { name: /Ke mana kita/ }).waitFor();
+    await win.locator('#welcome h1').waitFor();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 900));
     await win.waitForTimeout(600);
     // Playwright's page.screenshot() only sees the UI layer, not the native web view that
@@ -65,16 +66,15 @@ const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
         if (!source) throw new Error('window source not found');
         return source.thumbnail.toPNG().toString('base64');
       });
-      writeFileSync(path.join(out, name), Buffer.from(b64, 'base64'));
+      writeFileSync(path.join(out, name.replace('.png', suffix + '.png')), Buffer.from(b64, 'base64'));
     };
 
     await shot('hero-home.png');
 
-    await win.getByRole('button', { name: 'Buka tab baru', exact: true }).click();
-    const address = win.getByRole('textbox', { name: 'Alamat atau pencarian' });
-    await address.fill(base);
-    await address.press('Enter');
-    await win.getByRole('tab', { name: 'Weekly market digest' }).waitFor();
+    await win.locator('#new-tab').click();
+    await win.locator('#address').fill(base);
+    await win.locator('#address').press('Enter');
+    await win.locator('.tab-title', { hasText: 'Weekly market digest' }).waitFor();
     await win.waitForTimeout(700);
     await shot('hero-browsing.png');
 
@@ -105,11 +105,22 @@ const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
       }
     });
     await shot('hero-mcp.png');
-
-    console.log('Screenshots written to', out);
+    console.log(`[${lang}] screenshots written`);
   } finally {
     if (app) await app.close();
-    await new Promise(resolve => server.close(resolve));
     rmSync(profileDir, { recursive: true, force: true });
+  }
+}
+
+(async () => {
+  mkdirSync(out, { recursive: true });
+  const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(page); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    for (const lang of languages) await captureLanguage(lang, base);
+    console.log('Done:', out);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

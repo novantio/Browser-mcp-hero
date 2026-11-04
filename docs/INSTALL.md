@@ -47,11 +47,11 @@ node -p "require('path').resolve('dist/mcp/index.js').split(require('path').sep)
 npm start
 ```
 
-The Hero Browser window opens and the lower-right panel shows **MCP AKTIF** (MCP active). After this the MCP server can also start the app by itself when it is not running, so this step is only needed once to confirm Electron works on this machine.
+The Hero Browser window opens and the lower-right panel shows **MCP ACTIVE**. After this the MCP server can also start the app by itself when it is not running, so this step is only needed once to confirm Electron works on this machine.
 
 Log in to the sites you need (TikTok, YouTube, Instagram, X, Google, ...) directly in the Hero window, per profile. The agent never receives a password; login sessions are kept in the profile.
 
-> The Hero window is currently in Indonesian only. The buttons mentioned in these docs keep their on-screen names, with the English meaning in brackets.
+> The Hero window speaks Bahasa Indonesia, English and 中文. Pick one in the 🌐 menu at the top right; the first launch follows your system language (or set `HERO_LANG=id|en|zh`). Button names in these docs are the English ones.
 
 ## 4. Register the MCP server in your client
 

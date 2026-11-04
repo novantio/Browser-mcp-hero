@@ -20,7 +20,7 @@ Hero Browser is an Electron + TypeScript desktop browser that a person and an AI
   <img src="docs/images/hero-browsing.png" alt="Hero Browser window with a page open and the workspace panel on the right" width="900">
 </p>
 
-> **About the app's language.** The Hero window itself is currently in Indonesian only (labels such as *Kelola*, *Profil*, *Ruang kerja*). The documentation is English by default, with Indonesian copies next to it.
+> **Languages.** The Hero window speaks Bahasa Indonesia, English and 中文. Pick one in the 🌐 menu at the top right. The first launch follows your system language; set `HERO_LANG=id`, `en` or `zh` to force one. A few core messages (some error texts, the engine-update status and the title of a new tab, "Tab baru") are still Indonesian only. The documentation is English by default, with an Indonesian copy next to it.
 
 ## Why Hero
 
@@ -101,6 +101,17 @@ A paused task still locks the whole shared-session group. If the active profile 
   </tr>
 </table>
 
+
+### One app, three languages
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/hero-home.png" alt="Hero Browser in English"><br><sub><b>English</b></sub></td>
+    <td width="33%"><img src="docs/images/hero-home.id.png" alt="Hero Browser dalam Bahasa Indonesia"><br><sub><b>Bahasa Indonesia</b></sub></td>
+    <td width="33%"><img src="docs/images/hero-home.zh.png" alt="Hero Browser 中文界面"><br><sub><b>中文</b></sub></td>
+  </tr>
+</table>
+
 ## Agent skill
 
 The folder [`skills/hero-browser`](skills/hero-browser/SKILL.md) is a `SKILL.md` playbook that tells an agent **when** to pick Hero and **how** to use it safely: the task loop, the stop-on-CAPTCHA rule, which tool to read with, and error recovery. It does not replace the MCP server; it makes the agent use it well.
@@ -111,10 +122,10 @@ The folder [`skills/hero-browser`](skills/hero-browser/SKILL.md) is a `SKILL.md`
 
 ## Getting started with profiles
 
-1. Pick **Instagram** from the **Profil** menu at the top right.
+1. Pick **Instagram** from the **Profile** menu at the top right.
 2. Click the Instagram shortcut and log in by hand.
 3. Pick the **YouTube** profile, open the YouTube shortcut and log in.
-4. Click **Simpan sekarang** (Save now) to write pending changes to disk right away. Chromium also saves automatically, and the app waits for the save when it closes normally.
+4. Click **Save data now** to write pending changes to disk right away. Chromium also saves automatically, and the app waits for the save when it closes normally.
 5. Reopen the app and pick the same profile to use that site's data again.
 
 Built-in profiles: Default, Instagram, YouTube, Research. A profile name is a label, not a site restriction: every profile can open any site. By default cookies, localStorage, IndexedDB and cache are kept apart per profile. The Share option links chosen profiles to one source session. Tabs stay alive while you switch profiles, as long as the app is open.
@@ -123,21 +134,21 @@ The **New profile** form creates extra profiles, up to 20. **Delete profile** as
 
 ### Manage profiles: duplicate a login, rename, delete
 
-Click **⚙ Kelola** at the top right (or press Ctrl+Shift+P). Each profile has **Pakai** (use), **Duplikat…** (duplicate), **Ganti nama** (rename) and **Hapus** (delete). When a button is disabled, hovering over it shows why.
+Click **⚙ Manage** at the top right (or press Ctrl+Shift+P). Each profile has **Use**, **Duplicate…**, **Rename** and **Delete**. When a button is disabled, hovering over it shows why.
 
-- **Duplicate** makes a separate new profile. With **Salin login** (copy login) ticked, the source profile's login cookies are copied too: profile A logged in as Google a1 gives profile B also logged in as Google a1. localStorage is not copied. Because it is the same account, logging out of one profile can end the login in the other.
-- **Pakai login bersama…** (formerly "Share session") makes several profiles use one live session.
-- Hide the side panel with **◧ Sembunyikan panel**, the **»** button or Ctrl+Shift+B so the page uses the full width. The choice is remembered after a restart.
+- **Duplicate** makes a separate new profile. With **Copy login** ticked, the source profile's login cookies are copied too: profile A logged in as Google a1 gives profile B also logged in as Google a1. localStorage is not copied. Because it is the same account, logging out of one profile can end the login in the other.
+- **Share login…** (formerly "Share session") makes several profiles use one live session.
+- Hide the side panel with **◧ Hide panel**, the **»** button or Ctrl+Shift+B so the page uses the full width. The choice is remembered after a restart.
 
 ### Session cookies
 
-Session cookies (no expiry date) are set per profile under **Kelola profil → "Sesi: diingat / tidak diingat"**:
+Session cookies (no expiry date) are set per profile under **Manage profiles → "Session: kept / not kept"**:
 
 - **Remembered:** session cookies are extended to 30 days so a login survives a restart. This is the default for older profiles. The downside is that a bad session state, such as a failed verification, is kept too.
 - **Not remembered:** normal browser behavior; session cookies disappear when Hero closes. This is the default for new profiles.
 - **Shopee session cookies are always excluded** and never extended, because Shopee keeps its anti-bot verification state there.
 
-If a site keeps failing because of an old session or marker, use **Kelola profil → "Hapus data situs…"**. The app does not export tokens and does not guess authentication state.
+If a site keeps failing because of an old session or marker, use **Manage profiles → "Clear site data…"**. The app does not export tokens and does not guess authentication state.
 
 ### Sign-in from version 0.1
 
@@ -176,7 +187,7 @@ Remote pages have no Node.js, no internal preload and no filesystem access. Came
 
 ## Low-data mode (no images or video)
 
-Click **▣ Gambar & video: aktif** in the toolbar (or press Ctrl+Shift+L) to switch to **Low-data mode**. Pages and JavaScript keep running, so comments, threads and search results still appear. Images, video and audio are not loaded. Fonts and text still load, and image alt text is still shown.
+Click **▣ Images & video: on** in the toolbar (or press Ctrl+Shift+L) to switch to **Low-data mode**. Pages and JavaScript keep running, so comments, threads and search results still appear. Images, video and audio are not loaded. Fonts and text still load, and image alt text is still shown.
 
 Example: on a Wikipedia article the download dropped from 642 KB to 90 KB. The choice applies to all tabs and profiles and is remembered after a restart. CAPTCHA and verification puzzle images are always loaded so they can be solved.
 
@@ -188,16 +199,16 @@ TikTok, Threads and marketplaces have strict bot detection. Use a profile you lo
 
 1. Pick a profile that already has a Google login, for example YouTube.
 2. The **Gmail / Google** button opens Gmail in a new tab in that profile's session. If you are not logged in, sign in through the Google page as usual.
-3. Click **Share sesi**, pick the target profiles or **Pilih semua** (select all), then **Gunakan sesi bersama**.
+3. Click **Share login…**, pick the target profiles or **Select all**, then **Share login**.
 4. Read the confirmation of the affected profiles. The target tabs are closed to swap the session; save your work first.
 
 Sharing uses one live Chromium session, with no cookie or password export and import. **Every site login** in the source session is shared, not only Google. Logging out of one profile also applies to the other members of the shared session. This does not make an Instagram account sign in with a Google account automatically.
 
-The target's own private session is still kept. **Hentikan berbagi** (stop sharing) on a recipient returns it to that private session. On the source profile, the same button returns all recipients to their own private sessions. Tabs of changed profiles are closed; reopen the sites you want.
+The target's own private session is still kept. **Stop sharing login** on a recipient returns it to that private session. On the source profile, the same button returns all recipients to their own private sessions. Tabs of changed profiles are closed; reopen the sites you want.
 
 If a target was previously the source of a group, the members of that group move too and are listed in the confirmation. A source profile cannot be deleted while other profiles use it. Deleting a recipient clears only its private session, not the source session.
 
-**Pilih semua** applies to the profiles that exist at that moment. New profiles stay private until chosen for sharing. The sharing choice survives a restart. Logins follow each site's rules and are not guaranteed to stay active forever.
+**Select all** applies to the profiles that exist at that moment. New profiles stay private until chosen for sharing. The sharing choice survives a restart. Logins follow each site's rules and are not guaranteed to stay active forever.
 
 `tests/sharing.cjs` verifies that a cancelled confirmation does nothing, sharing for a selection and for all, shared logout, restoring private sessions, restart, deleting a recipient and the Google shortcut. All of it uses synthetic localhost data.
 
@@ -294,7 +305,7 @@ The Electron tests use a localhost server and synthetic data in a separate test 
 npm run docs:screenshots
 ```
 
-This builds the app, opens it with a throw-away profile and a local fixture page, and rewrites the PNG files in `docs/images/`. The SVG diagrams (`banner.svg`, `architecture.svg`, `workflow.svg`) are hand-written and live in the same folder.
+This builds the app, opens it once per language (English, Indonesian, Chinese) with a throw-away profile and a local fixture page, and rewrites the PNG files in `docs/images/`: `hero-<name>.png` is English, `.id.png` Indonesian and `.zh.png` Chinese. The SVG diagrams (`banner.svg`, `architecture.svg`, `workflow.svg`) are hand-written and live in the same folder.
 
 ## Layout
 

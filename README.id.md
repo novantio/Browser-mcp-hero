@@ -17,10 +17,10 @@ Browser desktop Electron + TypeScript untuk fondasi runtime browser bersama manu
 **Versi 0.4:** AI Browser Runtime berbasis Electron + MCP Server (`@modelcontextprotocol/sdk`). Mendukung otomasi browser (navigate, click, type, screenshot, structured extraction), tab browser, profil persisten dengan isolasi data, Share sesi, popup OAuth Google/TikTok/Twitter native, Task Engine dengan ownership lock, dan alur **Human-in-the-loop Challenge Handling** (CAPTCHA/MFA/verifikasi manual).
 
 <p align="center">
-  <img src="docs/images/hero-browsing.png" alt="Jendela Hero Browser dengan satu halaman terbuka dan panel ruang kerja di kanan" width="900">
+  <img src="docs/images/hero-browsing.id.png" alt="Jendela Hero Browser dengan satu halaman terbuka dan panel ruang kerja di kanan" width="900">
 </p>
 
-> Dokumentasi utama repositori ini berbahasa Inggris (README.md). Halaman ini adalah salinan bahasa Indonesia. Antarmuka aplikasi Hero sendiri saat ini hanya tersedia dalam bahasa Indonesia.
+> Dokumentasi utama repositori ini berbahasa Inggris (README.md). Halaman ini adalah salinan bahasa Indonesia. Jendela Hero tersedia dalam Bahasa Indonesia, English, dan 中文: pilih di menu 🌐 pojok kanan atas. Saat pertama dibuka, bahasa mengikuti bahasa sistem Anda (atau set `HERO_LANG=id`, `en`, atau `zh`). Beberapa pesan inti (sebagian teks error, status pembaruan engine, dan judul tab baru "Tab baru") masih hanya berbahasa Indonesia.
 
 ## Instalasi untuk AI agent
 
@@ -55,12 +55,12 @@ Wrapper npm global pada mesin pengembangan awal bermasalah. Launcher langsung di
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/hero-intervention.png" alt="Banner intervensi manusia di atas halaman"><br><sub><b>Manusia mengambil alih.</b> Banner muncul saat situs meminta verifikasi.</sub></td>
-    <td width="50%"><img src="docs/images/hero-profiles.png" alt="Dialog kelola profil"><br><sub><b>Profil.</b> Duplikat beserta login, ganti nama, hapus data situs, hapus.</sub></td>
+    <td width="50%"><img src="docs/images/hero-intervention.id.png" alt="Banner intervensi manusia di atas halaman"><br><sub><b>Manusia mengambil alih.</b> Banner muncul saat situs meminta verifikasi.</sub></td>
+    <td width="50%"><img src="docs/images/hero-profiles.id.png" alt="Dialog kelola profil"><br><sub><b>Profil.</b> Duplikat beserta login, ganti nama, hapus data situs, hapus.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/hero-mcp.png" alt="Dialog integrasi MCP berisi konfigurasi siap salin"><br><sub><b>Konfigurasi MCP sekali klik.</b> Salin untuk Claude Desktop, Cursor, Gemini, atau CLI.</sub></td>
-    <td width="50%"><img src="docs/images/hero-data.png" alt="Panel Data & AI Runtime pada tab Jobs"><br><sub><b>Data & AI Runtime.</b> Jobs, copilot, network, review, recorder, dataset, search.</sub></td>
+    <td width="50%"><img src="docs/images/hero-mcp.id.png" alt="Dialog integrasi MCP berisi konfigurasi siap salin"><br><sub><b>Konfigurasi MCP sekali klik.</b> Salin untuk Claude Desktop, Cursor, Gemini, atau CLI.</sub></td>
+    <td width="50%"><img src="docs/images/hero-data.id.png" alt="Panel Data & AI Runtime pada tab Jobs"><br><sub><b>Data & AI Runtime.</b> Jobs, copilot, network, review, recorder, dataset, search.</sub></td>
   </tr>
 </table>
 
@@ -75,6 +75,17 @@ Wrapper npm global pada mesin pengembangan awal bermasalah. Launcher langsung di
 <p align="center">
   <img src="docs/images/architecture.svg" alt="Klien AI terhubung ke server MCP Hero lewat stdio; server terhubung ke aplikasi Hero Browser lewat RPC lokal terautentikasi; manusia bekerja di jendela yang sama" width="100%">
 </p>
+
+
+### Satu aplikasi, tiga bahasa
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/hero-home.png" alt="Hero Browser in English"><br><sub><b>English</b></sub></td>
+    <td width="33%"><img src="docs/images/hero-home.id.png" alt="Hero Browser dalam Bahasa Indonesia"><br><sub><b>Bahasa Indonesia</b></sub></td>
+    <td width="33%"><img src="docs/images/hero-home.zh.png" alt="Hero Browser 中文界面"><br><sub><b>中文</b></sub></td>
+  </tr>
+</table>
 
 ## Skill untuk agent
 
@@ -181,7 +192,7 @@ Screenshot: `test-results/home.png`, `test-results/compact.png`, `test-results/p
 npm run docs:screenshots
 ```
 
-Perintah ini membangun aplikasi, membukanya dengan profil sementara dan halaman uji lokal, lalu menulis ulang file PNG di `docs/images/`. Diagram SVG (`banner.svg`, `architecture.svg`, `workflow.svg`) ditulis tangan dan ada di folder yang sama.
+Perintah ini membangun aplikasi, membukanya sekali per bahasa (Inggris, Indonesia, China) dengan profil sementara dan halaman uji lokal, lalu menulis ulang file PNG di `docs/images/`: `hero-<nama>.png` bahasa Inggris, `.id.png` bahasa Indonesia, `.zh.png` bahasa China. Diagram SVG (`banner.svg`, `architecture.svg`, `workflow.svg`) ditulis tangan dan ada di folder yang sama.
 
 ## Struktur
 
