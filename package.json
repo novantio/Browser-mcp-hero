@@ -3,6 +3,7 @@
   "version": "0.4.0",
   "private": true,
   "description": "A browser foundation for a shared human and AI session.",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "main": "dist/main/index.js",
   "scripts": {
     "build": "node scripts/build.cjs",
@@ -11,7 +12,9 @@
     "mcp": "node dist/mcp/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
     "test": "node scripts/build.cjs && node --test tests/*.test.cjs",
-    "test:e2e": "node scripts/build.cjs && node tests/electron.cjs && node tests/persistence.cjs && node tests/sharing.cjs && node tests/automation.cjs && node tests/engine-update.cjs"
+    "test:e2e": "node scripts/build.cjs && node tests/electron.cjs && node tests/persistence.cjs && node tests/sharing.cjs && node tests/automation.cjs && node tests/engine-update.cjs",
+    "skill:pack": "node scripts/package-skill.cjs",
+    "docs:screenshots": "node scripts/build.cjs && node scripts/capture-screenshots.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
