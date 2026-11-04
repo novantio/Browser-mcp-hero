@@ -1,99 +1,273 @@
-# Hero Browser
+<p align="center">
+  <img src="docs/images/banner.svg" alt="Hero Browser: a browser that people and AI agents share" width="100%">
+</p>
 
-Browser desktop Electron + TypeScript untuk fondasi runtime browser bersama manusia dan AI.
+<p align="center">
+  <b>English</b> · <a href="README.id.md">Bahasa Indonesia</a>
+</p>
 
-**Versi 0.4:** AI Browser Runtime berbasis Electron + MCP Server (`@modelcontextprotocol/sdk`). Mendukung otomasi browser (navigate, click, type, screenshot, structured extraction), tab browser, profil persisten dengan isolasi data, Share sesi, popup OAuth Google/TikTok/Twitter native, Task Engine dengan ownership lock, dan alur **Human-in-the-loop Challenge Handling** (CAPTCHA/MFA/verifikasi manual).
+<p align="center">
+  <a href="https://www.paypal.com/qrcodes/p2pqrc/UGWZ2YHA66678"><img src="docs/images/donate-paypal.svg" alt="Donate via PayPal" height="44"></a>
+</p>
 
-## Instalasi untuk AI agent
+<p align="center"><sub>Hero Browser is free for personal and non-commercial use (see [License](#license)). If it saves you time, a donation helps keep it maintained.</sub></p>
 
-Beri agent Anda (Claude Code, Codex, Cursor, Cline, Gemini CLI, opencode, ...) satu kalimat ini:
+Hero Browser is an Electron + TypeScript desktop browser that a person and an AI agent use together. The agent drives it through an MCP server (`@modelcontextprotocol/sdk`). The person keeps the logins, watches the work, and takes over when a site asks for a CAPTCHA or a code.
+
+**Version 0.4.** Browser automation (navigate, click, type, screenshot, structured extraction), managed tabs, persistent profiles with isolated data, shared sessions, native Google/TikTok/Twitter OAuth popups, a task engine with ownership locks, and **human-in-the-loop challenge handling** (CAPTCHA, MFA, manual verification).
+
+<p align="center">
+  <img src="docs/images/hero-browsing.png" alt="Hero Browser window with a page open and the workspace panel on the right" width="900">
+</p>
+
+> **About the app's language.** The Hero window itself is currently in Indonesian only (labels such as *Kelola*, *Profil*, *Ruang kerja*). The documentation is English by default, with Indonesian copies next to it.
+
+## Why Hero
+
+- **Real logins, kept by the person.** Persistent profiles hold cookies, localStorage and cache. The agent picks a logged-in profile and never receives a password.
+- **A person can step in.** Hero detects TikTok puzzles, Cloudflare Turnstile, reCAPTCHA, hCaptcha, Arkose, Geetest and DataDome. The task pauses, an amber banner appears, and the person solves it in the same window.
+- **JavaScript-heavy sites work.** TikTok, Threads, X, Instagram and YouTube comments render in a real Chromium, so the agent does not see an empty shell.
+- **Cheap to read.** `browser_read_text` returns compact markdown with numbered links, and a no-images mode cuts page weight (a Wikipedia article went from 642 KB to 90 KB).
+- **Data tools included.** Scrape jobs, multi-strategy extraction, selector healing, monitors and dataset export are part of the same server.
+- **Local and sandboxed.** The MCP bridge listens on `127.0.0.1` with a random token. Remote pages get no Node.js, no preload and no file access.
+
+## Install for AI agents
+
+Give your agent (Claude Code, Codex, Cursor, Cline, Gemini CLI, opencode, ...) this one sentence:
 
 ```text
-Pasang Hero Browser mengikuti https://github.com/novantio/Browser-mcp-hero/blob/main/docs/INSTALL.md
+Install Hero Browser by following https://github.com/novantio/Browser-mcp-hero/blob/main/docs/INSTALL.md
 ```
 
-📖 **[docs/INSTALL.md](docs/INSTALL.md)** berisi clone, build, pendaftaran MCP per client, verifikasi, cara pakai, dan tabel pemulihan error.
+**[docs/INSTALL.md](docs/INSTALL.md)** covers cloning, building, registering the MCP server per client, verification, usage and an error-recovery table.
 
-## Menjalankan
+## Run it yourself
 
-Prasyarat: Node.js 22 atau lebih baru.
+Requires Node.js 22 or newer.
 
 ```sh
 npm ci
 npm start
 ```
 
-Pada Windows, setelah dependensi terpasang, klik dua kali **start.cmd** atau jalankan:
+On Windows, after the dependencies are installed, double-click **start.cmd** or run:
 
 ```sh
 node scripts/start.cjs
 ```
 
-Launcher membangun TypeScript lalu membuka Electron. `npm run restart` membangun ulang dan membuka ulang aplikasi yang sedang berjalan (agent bisa memakai tool `browser_restart_app`). Aplikasi tidak memerlukan API key atau server pengembangan. Jika versi persisten sudah terbuka, peluncuran kedua akan memfokuskan jendela tersebut.
+The launcher builds the TypeScript and opens Electron. `npm run restart` rebuilds and reopens the running app (an agent can call `browser_restart_app`). The app needs no API key and no dev server. If a persistent build is already open, a second launch focuses that window.
 
-Wrapper npm global pada mesin pengembangan awal bermasalah. Launcher langsung di atas tetap dapat dipakai setelah dependensi terpasang.
+The global npm wrapper on the original development machine was broken, so the direct launcher above is the dependable path once dependencies are installed.
 
-## Pembaruan engine otomatis
+## How it works
 
-Hero memeriksa rilis stabil Electron secara berkala dan menyiapkan Chromium baru di latar belakang. Panel **ENGINE BROWSER** menampilkan versi, progres, opsi otomatis, dan tombol periksa manual. Engine terverifikasi dipakai saat peluncuran berikutnya melalui **start.cmd** atau **npm start**, tanpa restart paksa atau penghapusan data login.
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="AI client talks to the Hero MCP server over stdio; the server talks to the Hero Browser app over an authenticated local RPC; a person works in the same window" width="100%">
+</p>
 
-Fitur ini mendukung Windows x64/arm64 saat aplikasi dijalankan dari proyek. Detail penyimpanan, verifikasi, MCP, dan batas distribusi installer tersedia di [panduan pembaruan engine](docs/engine-updates.md).
+1. The Hero app starts and writes a local bridge file, `%APPDATA%/Hero Browser Profiles/mcp-bridge.json`, holding a local port and a random per-session token.
+2. The MCP stdio server (`dist/mcp/index.js`) reads that file and connects your AI client to the running app.
+3. If the app is not running, the MCP server can start it.
 
-## Mulai memakai profil
+### A typical task
 
-1. Pilih **Instagram** melalui menu **Profil** di kanan atas.
-2. Klik pintasan Instagram, lalu login secara manual.
-3. Pilih profil **YouTube**, buka pintasan YouTube, lalu login.
-4. Klik **Simpan sekarang** untuk segera menyimpan perubahan yang masih menunggu penulisan ke disk. Penyimpanan Chromium juga berjalan otomatis, dan aplikasi menunggu proses simpan ketika ditutup normal.
-5. Buka ulang aplikasi dan pilih profil yang sama untuk memakai data situs tersebut kembali.
+<p align="center">
+  <img src="docs/images/workflow.svg" alt="Flow: list profiles, start task, navigate, read or act, complete task; on a CAPTCHA the agent stops and requests human intervention" width="100%">
+</p>
 
-Profil bawaan: Default, Instagram, YouTube, Riset. Nama profil adalah label, bukan pembatas situs: setiap profil bisa membuka situs apa pun. Secara default cookie, localStorage, IndexedDB dan cache dipisahkan per profil. Opsi Share menghubungkan profil pilihan ke sesi sumber yang sama. Tab tetap hidup saat berpindah profil selama aplikasi terbuka.
+1. `browser_get_profile_logins` or `browser_list_profiles`: find a profile whose `loggedInServices` includes the target site (TikTok, YouTube, Instagram, X, GitHub, ...).
+2. `browser_start_task({ profileId })`: returns a `taskId` and locks the session.
+3. **Read:** `browser_read_text({ taskId, url? })` turns a page into compact lynx-style markdown with numbered links `[text][n]`. Fetch mode downloads the HTML with the profile's cookies and runs no JavaScript, so a heavy page cannot hang the agent.
+4. **Interact:** `browser_observe` (numbered elements; twin buttons get a `(dekat: ...)` hint), then `browser_act`, `browser_click` with `elementId`, or `browser_fill_form`. `browser_act` refuses ambiguous targets with `ELEMENT_AMBIGUOUS` and lists the candidates instead of guessing.
+5. **Recover:** `PAGE_UNRESPONSIVE` → `browser_read_text`, then `browser_reload({ force: true })`. Stale cache → `browser_reload({ hard: true })`. Total freeze → `browser_restart_app`.
+6. `browser_set_visibility({ taskId, visible: false })` runs without showing the window.
+7. **Human intervention:** when a challenge is detected the task switches to `human_required`, or the agent calls `browser_request_human_intervention`. The window shows a banner, the person solves the puzzle and clicks **Continue**.
+8. **Data:** `data_extract_multistrategy` tries the network response, embedded JSON, JSON-LD, the DOM and ARIA in order. `scraper_heal_selector` repairs a selector after a site changes its markup.
+9. `browser_complete_task({ taskId })` releases the session lock.
 
-Form **Profil baru** membuat profil tambahan, maksimal 20. **Hapus profil** menampilkan konfirmasi lalu menutup tab dan membersihkan data situs milik profil itu saja. Default tidak dapat dihapus. Penghapusan menggunakan API Chromium; direktori kontainer yang kosong mungkin tetap ada di disk.
+A paused task still locks the whole shared-session group. If the active profile is changed by hand, switch back to the task's profile before continuing. Concurrent operations get `BROWSER_BUSY`.
 
-## Login dari versi 0.1
+## Screenshots
 
-Versi pertama memakai partisi memori sementara. Login pada jendela versi 0.1 yang masih terbuka **tidak otomatis berpindah** ke versi 0.2. Tidak tersedia jalur migrasi live pada versi lama.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/hero-intervention.png" alt="Human intervention banner shown above a page"><br><sub><b>Human takes over.</b> The banner appears when a site asks for verification.</sub></td>
+    <td width="50%"><img src="docs/images/hero-profiles.png" alt="Manage profiles dialog"><br><sub><b>Profiles.</b> Duplicate with login, rename, clear site data, delete.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/hero-mcp.png" alt="MCP integration dialog with a ready-to-copy configuration"><br><sub><b>One-click MCP config.</b> Copy the block for Claude Desktop, Cursor, Gemini or the CLI.</sub></td>
+    <td width="50%"><img src="docs/images/hero-data.png" alt="Data and AI runtime panel with the Jobs tab"><br><sub><b>Data and AI runtime.</b> Jobs, copilot, network, review, recorder, datasets, search.</sub></td>
+  </tr>
+</table>
 
-Versi persisten menggunakan direktori data berbeda agar dapat dibuka bersamaan dengan jendela lama. Login sekali lagi pada profil versi baru. Jangan mengandalkan jendela versi 0.1 untuk menyimpan login setelah ditutup.
+## Agent skill
 
-## Penyimpanan dan batas sesi
+The folder [`skills/hero-browser`](skills/hero-browser/SKILL.md) is a `SKILL.md` playbook that tells an agent **when** to pick Hero and **how** to use it safely: the task loop, the stop-on-CAPTCHA rule, which tool to read with, and error recovery. It does not replace the MCP server; it makes the agent use it well.
 
-Di Windows, data versi persisten berada di:
+- Install it for Claude Code: copy `skills/hero-browser` to `~/.claude/skills/hero-browser`.
+- Build a zip for a marketplace: `npm run skill:pack` writes `dist-skill/hero-browser.zip`.
+- Details are in [skills/README.md](skills/README.md).
+
+## Getting started with profiles
+
+1. Pick **Instagram** from the **Profil** menu at the top right.
+2. Click the Instagram shortcut and log in by hand.
+3. Pick the **YouTube** profile, open the YouTube shortcut and log in.
+4. Click **Simpan sekarang** (Save now) to write pending changes to disk right away. Chromium also saves automatically, and the app waits for the save when it closes normally.
+5. Reopen the app and pick the same profile to use that site's data again.
+
+Built-in profiles: Default, Instagram, YouTube, Research. A profile name is a label, not a site restriction: every profile can open any site. By default cookies, localStorage, IndexedDB and cache are kept apart per profile. The Share option links chosen profiles to one source session. Tabs stay alive while you switch profiles, as long as the app is open.
+
+The **New profile** form creates extra profiles, up to 20. **Delete profile** asks for confirmation, closes the profile's tabs and clears that profile's site data only. Default cannot be deleted. Deletion uses the Chromium API, so an empty container directory may remain on disk.
+
+### Manage profiles: duplicate a login, rename, delete
+
+Click **⚙ Kelola** at the top right (or press Ctrl+Shift+P). Each profile has **Pakai** (use), **Duplikat…** (duplicate), **Ganti nama** (rename) and **Hapus** (delete). When a button is disabled, hovering over it shows why.
+
+- **Duplicate** makes a separate new profile. With **Salin login** (copy login) ticked, the source profile's login cookies are copied too: profile A logged in as Google a1 gives profile B also logged in as Google a1. localStorage is not copied. Because it is the same account, logging out of one profile can end the login in the other.
+- **Pakai login bersama…** (formerly "Share session") makes several profiles use one live session.
+- Hide the side panel with **◧ Sembunyikan panel**, the **»** button or Ctrl+Shift+B so the page uses the full width. The choice is remembered after a restart.
+
+### Session cookies
+
+Session cookies (no expiry date) are set per profile under **Kelola profil → "Sesi: diingat / tidak diingat"**:
+
+- **Remembered:** session cookies are extended to 30 days so a login survives a restart. This is the default for older profiles. The downside is that a bad session state, such as a failed verification, is kept too.
+- **Not remembered:** normal browser behavior; session cookies disappear when Hero closes. This is the default for new profiles.
+- **Shopee session cookies are always excluded** and never extended, because Shopee keeps its anti-bot verification state there.
+
+If a site keeps failing because of an old session or marker, use **Kelola profil → "Hapus data situs…"**. The app does not export tokens and does not guess authentication state.
+
+### Sign-in from version 0.1
+
+Version 0.1 used a temporary in-memory partition. A login in a still-open 0.1 window does **not** move to 0.2 or later, and there is no live migration path from the old version.
+
+The persistent version uses a different data directory so it can run alongside the old window. Log in once more on the new profile. Do not rely on a 0.1 window to keep a login after it is closed.
+
+## Storage and session limits
+
+On Windows the persistent data lives in:
 
 ```text
 %APPDATA%/Hero Browser Profiles/
-  profiles.json                Nama, ID, waktu dibuat, dan pilihan profil
-  Partitions/hero-<profileId>/  Data situs yang dikelola Chromium
+  profiles.json                 Names, IDs, creation time and the selected profile
+  Partitions/hero-<profileId>/  Site data managed by Chromium
 ```
 
-Direktori aktual partisi mengikuti Electron. Nama pengguna untuk profil tidak dipakai sebagai path; profil tambahan menggunakan UUID. File metadata ditulis atomik. Metadata rusak dilaporkan dan tidak diganti diam-diam.
+The actual partition directory follows Electron. User-supplied profile names are never used as paths; extra profiles use a UUID. The metadata file is written atomically. Corrupt metadata is reported, not silently replaced.
 
-**Penyimpanan persisten tidak menjamin login selamanya.** Cookie dengan masa berlaku disimpan oleh Chromium. sessionStorage tidak dijamin bertahan setelah restart, dan situs juga dapat mengakhiri login atau meminta verifikasi ulang.
+**Persistent storage does not guarantee a login forever.** Cookies with an expiry date are kept by Chromium. sessionStorage is not guaranteed to survive a restart, and a site can end a login or ask for verification again.
 
-**Cookie sesi** (tanpa tanggal kedaluwarsa) diatur per profil lewat **Kelola profil → "Sesi: diingat / tidak diingat"**:
-- **Diingat**: cookie sesi diperpanjang menjadi 30 hari supaya login tidak hilang setelah restart. Ini default untuk profil lama. Kekurangannya, status sesi yang buruk, misalnya verifikasi yang gagal, juga ikut tersimpan.
-- **Tidak diingat**: perilaku browser biasa, cookie sesi hilang saat Hero ditutup. Ini default untuk profil baru.
-- Cookie sesi **Shopee selalu dikecualikan** dan tidak pernah diperpanjang, karena Shopee menyimpan status verifikasi anti-bot di sana.
+The last selected profile is restored on launch. The list of open URLs and tabs is not restored after a restart. The app has no built-in password store and no import of other accounts' cookies.
 
-Kalau sebuah situs terus gagal karena sesi atau penanda lama, pakai **Kelola profil → "Hapus data situs…"**. Aplikasi tidak mengekspor token dan tidak menebak status autentikasi.
+## Browser basics
 
-Pilihan profil terakhir dipulihkan saat membuka aplikasi. Daftar URL/tab belum dipulihkan setelah restart. Tidak ada penyimpanan password buatan aplikasi atau impor cookie akun lain.
-
-## Browser
-
-- Tab, address bar, pencarian Google, back/forward, reload dan stop.
-- Popup HTTP/HTTPS menjadi tab yang dikelola.
-- Halaman gagal memuat menampilkan tombol coba lagi.
-- Maksimal 30 tab total di semua profil.
+- Tabs, address bar, Google search, back/forward, reload and stop.
+- HTTP/HTTPS popups become managed tabs.
+- A page that fails to load shows a retry button.
+- At most 30 tabs in total across all profiles.
 - Ctrl/Cmd+L, Ctrl/Cmd+T, Ctrl/Cmd+W, Ctrl/Cmd+R; Alt+Left/Right.
-- Panel sesi dapat disembunyikan.
+- The session panel can be hidden.
 
-Remote page tidak memiliki Node.js, preload internal, atau akses filesystem. Kamera, mikrofon, geolokasi, notifikasi dan unduhan ditolak sampai permission UI tersedia. Protokol lokal/eksternal tidak dibuka.
+Remote pages have no Node.js, no internal preload and no filesystem access. Camera, microphone, geolocation, notifications and downloads are denied until a permission UI exists. Local and external protocols are not opened.
 
-ProfileManager memiliki lock berdasarkan owner task dan menolak owner berbeda serta penghapusan profil terkunci. Lock sudah terhubung ke task engine dan setiap aksi MCP. Status task dan aktivitas ditampilkan di UI.
+`ProfileManager` locks by task owner and rejects a different owner, and it refuses to delete a locked profile. The lock is wired into the task engine and every MCP action. Task status and activity are shown in the UI.
 
-## Pemeriksaan
+## Low-data mode (no images or video)
+
+Click **▣ Gambar & video: aktif** in the toolbar (or press Ctrl+Shift+L) to switch to **Low-data mode**. Pages and JavaScript keep running, so comments, threads and search results still appear. Images, video and audio are not loaded. Fonts and text still load, and image alt text is still shown.
+
+Example: on a Wikipedia article the download dropped from 642 KB to 90 KB. The choice applies to all tabs and profiles and is remembered after a restart. CAPTCHA and verification puzzle images are always loaded so they can be solved.
+
+Agents use the `browser_set_media_mode` tool, then `browser_read_text` with `source: "live"`.
+
+TikTok, Threads and marketplaces have strict bot detection. Use a profile you logged in yourself, do not reload repeatedly, and hand over to a person as soon as a verification popup appears.
+
+## Gmail / Google and shared sessions
+
+1. Pick a profile that already has a Google login, for example YouTube.
+2. The **Gmail / Google** button opens Gmail in a new tab in that profile's session. If you are not logged in, sign in through the Google page as usual.
+3. Click **Share sesi**, pick the target profiles or **Pilih semua** (select all), then **Gunakan sesi bersama**.
+4. Read the confirmation of the affected profiles. The target tabs are closed to swap the session; save your work first.
+
+Sharing uses one live Chromium session, with no cookie or password export and import. **Every site login** in the source session is shared, not only Google. Logging out of one profile also applies to the other members of the shared session. This does not make an Instagram account sign in with a Google account automatically.
+
+The target's own private session is still kept. **Hentikan berbagi** (stop sharing) on a recipient returns it to that private session. On the source profile, the same button returns all recipients to their own private sessions. Tabs of changed profiles are closed; reopen the sites you want.
+
+If a target was previously the source of a group, the members of that group move too and are listed in the confirmation. A source profile cannot be deleted while other profiles use it. Deleting a recipient clears only its private session, not the source session.
+
+**Pilih semua** applies to the profiles that exist at that moment. New profiles stay private until chosen for sharing. The sharing choice survives a restart. Logins follow each site's rules and are not guaranteed to stay active forever.
+
+`tests/sharing.cjs` verifies that a cancelled confirmation does nothing, sharing for a selection and for all, shared logout, restoring private sessions, restart, deleting a recipient and the Google shortcut. All of it uses synthetic localhost data.
+
+## Model Context Protocol (MCP) and AI editor integration
+
+Hero Browser provides **113 MCP tools**: 62 browser tools and 51 data tools. By default only the **core** preset (34 essential tools) is active to save tokens. An agent can open the `automation`, `data` or `all` preset with `browser_set_tool_preset`, or you can set the env var `HERO_TOOL_PROFILE=all`. The tools connect to Cursor, VS Code Cline/Roo, Windsurf, Claude Desktop, Zed, Antigravity and other editors and AI clients.
+
+📖 **[Full multi-editor integration guide (docs/mcp-client-setup.md)](docs/mcp-client-setup.md)**
+
+### Quick MCP config
+
+Add this block to your editor's MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "hero-browser": {
+      "command": "node",
+      "args": ["/path/to/hero-browser/dist/mcp/index.js"]
+    }
+  }
+}
+```
+
+Claude Code: `claude mcp add hero-browser --scope user -- node /path/to/hero-browser/dist/mcp/index.js`
+
+| Editor / AI client | Config file location |
+|---|---|
+| **Cursor** | `.cursor/mcp.json` in the project root, or *Cursor Settings → Features → MCP* |
+| **VS Code (Cline / Roo)** | `cline_mcp_settings.json`, or the MCP Servers tab in the Cline sidebar |
+| **Windsurf** | `%USERPROFILE%\.codeium\windsurf\mcp_config.json` |
+| **Claude Desktop** | `%APPDATA%\Claude\claude_desktop_config.json` |
+| **Antigravity / Gemini** | `mcp_config.json` in the workspace folder |
+
+### Tool catalog summary
+
+| Domain | Count | Main tools |
+|---|---|---|
+| **Browser and control** | 62 | `browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_observe`, `browser_act`, `browser_read_text`, `browser_extract_list`, `browser_set_visibility`, `browser_evaluate`, `browser_request_human_intervention` |
+| **Scraping, extraction and datasets** | 51 | `scrape_create_job`, `scrape_run_job`, `scrape_get_results`, `data_extract_multistrategy`, `browser_collect`, `scraper_heal_selector`, `schema_check_drift`, `dataset_build`, `dataset_export`, `data_search`, `monitor_create`, `monitor_compare_snapshots`, `recorder_start`, `network_get_recipe`, `network_replay_recipe`, `frontier_push_urls`, `data_get_lineage` |
+
+The full list by job is in [skills/hero-browser/references/tool-catalog.md](skills/hero-browser/references/tool-catalog.md).
+
+### Cancellation and sensitive data
+
+A timeout stops the request; an MCP cancellation is forwarded to the browser wait and to the task. A click that already happened cannot be undone. The runner does not repeat an action automatically when a response fails to arrive.
+
+DOM reads work on a filtered copy; passwords, hidden inputs, form values and scripts are not sent. The audit log does not store typed text. Screenshots still contain whatever is visible on screen.
+
+See [architecture](docs/architecture.md) and the [audit completion checklist](docs/todo-status.md) for test evidence and implementation limits. These two pages are in Indonesian.
+
+## Automatic engine updates
+
+Hero checks for stable Electron releases on a schedule and prepares a new Chromium in the background. The **ENGINE BROWSER** panel shows the version, progress, an automatic option and a manual check button. A verified engine is used on the next launch through **start.cmd** or **npm start**, without a forced restart or deleting logins.
+
+This supports Windows x64/arm64 when the app runs from the project. Storage, verification, MCP and installer distribution limits are in the [engine update guide](docs/engine-updates.md) (Indonesian).
+
+### Updating without resetting logins
+
+The data location and the profile partition identity do not change. When ready, click Save now, then close and reopen the app normally to use the new code. Do not delete profiles or the data folder to update. Login sessions remain subject to each site's policy.
+
+## Support the project
+
+Hero Browser is free for personal and non-commercial use (see [License](#license)). If it saves you time, you can donate through PayPal: click the button, or scan the code with your phone.
+
+<p align="center">
+  <a href="https://www.paypal.com/qrcodes/p2pqrc/UGWZ2YHA66678"><img src="docs/images/donate-qr.svg" alt="QR code card for donating to Hero Browser through PayPal" width="300"></a>
+</p>
+
+## Checks
 
 ```sh
 npm run typecheck
@@ -101,7 +275,7 @@ npm test
 npm run test:e2e
 ```
 
-Alternatif tanpa wrapper npm:
+Without the npm wrapper:
 
 ```sh
 node scripts/build.cjs
@@ -110,127 +284,45 @@ node tests/electron.cjs
 node tests/persistence.cjs
 ```
 
-Unit tests memverifikasi URL, IPC, metadata, validasi profil, penghapusan, dan ownership lock.
+Unit tests verify URLs, IPC, metadata, profile validation, deletion and ownership locks.
 
-Tes Electron menggunakan server localhost dan data sintetis di direktori pengujian terpisah. Tes persistence menutup dan membuka ulang Electron; memverifikasi cookie persisten, localStorage, IndexedDB, pemisahan profil, single-instance, pembatalan/penghapusan profil serta kebersihan renderer. Akun Instagram/YouTube pengguna tidak diakses oleh tes.
+The Electron tests use a localhost server and synthetic data in a separate test directory. The persistence test closes and reopens Electron and verifies persistent cookies, localStorage, IndexedDB, profile separation, single-instance behavior, cancelling and deleting profiles, and renderer cleanliness. Your own Instagram and YouTube accounts are never touched by the tests.
 
-Screenshot: `test-results/home.png`, `test-results/compact.png`, `test-results/profiles.png`.
+### Regenerating the README images
 
-## Struktur
+```sh
+npm run docs:screenshots
+```
+
+This builds the app, opens it with a throw-away profile and a local fixture page, and rewrites the PNG files in `docs/images/`. The SVG diagrams (`banner.svg`, `architecture.svg`, `workflow.svg`) are hand-written and live in the same folder.
+
+## Layout
 
 ```text
 src/main/
-  index.ts               Lifecycle, single-instance, IPC dan konfirmasi hapus
-  browser-manager.ts     Tab dan navigasi per profil
-  profile-manager.ts     Metadata persisten dan ownership lock
-  session-manager.ts     Partisi Chromium, flush, dan penghapusan data
-src/preload/index.ts     API UI terbatas
-src/renderer/           Antarmuka browser
-src/shared/             Tipe dan validasi input
-tests/                  Unit dan integrasi Electron
-docs/architecture.md    Arsitektur dan roadmap
+  index.ts               Lifecycle, single-instance, IPC and delete confirmation
+  browser-manager.ts     Tabs and navigation per profile
+  profile-manager.ts     Persistent metadata and ownership locks
+  session-manager.ts     Chromium partitions, flush and data deletion
+src/mcp/                 MCP stdio server and the instructions sent to clients
+src/preload/index.ts     Restricted UI API
+src/renderer/            Browser interface
+src/shared/              Types and input validation
+skills/hero-browser/     SKILL.md playbook for AI agents
+tests/                   Unit and Electron integration tests
+docs/architecture.md     Architecture and roadmap (Indonesian)
+docs/images/             README banner, diagrams and screenshots
 ```
 
-Electron 44.2.0, TypeScript 7.0.2, Playwright 1.63.0. Dependensi dikunci di `package-lock.json`.
+Electron 44.2.0, TypeScript 7.0.2, Playwright 1.63.0. Dependencies are pinned in `package-lock.json`.
 
-## Kelola profil: duplikat login, ganti nama, hapus
+## License
 
-Klik **⚙ Kelola** di kanan atas (atau Ctrl+Shift+P). Setiap profil punya tombol **Pakai**, **Duplikat…**, **Ganti nama**, dan **Hapus**. Kalau sebuah tombol tidak bisa dipakai, alasannya muncul saat kursor diarahkan ke tombol itu.
+Hero Browser is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). This is a source-available license, not an OSI-approved open-source license.
 
-- **Duplikat** membuat profil baru yang terpisah. Kalau **Salin login** dicentang, cookie login profil asal ikut disalin, misalnya profil A yang login Google a1 menghasilkan profil B yang juga login Google a1. localStorage tidak ikut disalin. Karena akunnya sama, logout di satu profil bisa ikut mengakhiri login di profil lain.
-- **Pakai login bersama…** (dulu "Share sesi") membuat beberapa profil memakai satu sesi yang sama secara langsung.
-- Panel samping bisa disembunyikan dengan **◧ Sembunyikan panel**, tombol **»**, atau Ctrl+Shift+B, supaya halaman web memakai seluruh lebar. Pilihan ini diingat setelah restart.
+- **Free** for personal use, research, hobby projects, and for charities, schools, public research bodies and government institutions.
+- **A commercial license is required** to use it for business or to earn money with it: running it inside a company, selling services built on it, or shipping it as part of a paid product.
 
-## Mode hemat (tanpa gambar & video)
+For a commercial license, open an issue titled "Commercial license" at https://github.com/novantio/Browser-mcp-hero/issues or message [novantio](https://github.com/novantio) on GitHub. The licensor can grant other licenses at any time; this license does not prevent that.
 
-Klik **▣ Gambar & video: aktif** di toolbar (atau Ctrl+Shift+L) untuk beralih ke **Mode hemat**. Halaman dan JavaScript tetap berjalan, jadi komentar, thread, dan hasil pencarian tetap muncul. Yang tidak dimuat adalah gambar, video, dan audio. Font dan teks tetap dimuat, dan teks alt gambar tetap tampil.
-
-Contoh: di sebuah artikel Wikipedia, data yang diunduh turun dari 642 KB menjadi 90 KB. Pilihan ini berlaku untuk semua tab dan profil, dan diingat setelah restart. Gambar CAPTCHA atau puzzle verifikasi selalu tetap dimuat supaya bisa diselesaikan.
-
-Agent memakai tool `browser_set_media_mode`, lalu `browser_read_text` dengan `source: "live"`.
-
-TikTok, Threads, dan marketplace punya deteksi bot yang ketat. Gunakan profil yang sudah Anda login-kan sendiri, jangan reload berulang, dan serahkan ke manusia begitu muncul popup verifikasi.
-
-## Gmail / Google dan Share sesi
-
-1. Pilih profil yang sudah memiliki login Google, misalnya YouTube.
-2. Tombol **Gmail / Google** membuka Gmail pada tab baru di sesi profil itu. Jika belum login, masuk melalui halaman Google seperti biasa.
-3. Klik **Share sesi**, pilih profil tujuan atau **Pilih semua**, lalu **Gunakan sesi bersama**.
-4. Baca konfirmasi profil yang terdampak. Tab tujuan ditutup untuk mengganti sesi; simpan pekerjaan terlebih dahulu.
-
-Share memakai satu sesi Chromium yang sama secara langsung, tanpa ekspor/impor cookie atau password. **Semua login situs** di sesi sumber ikut digunakan, bukan hanya Google. Logout dari satu profil juga berlaku pada anggota sesi bersama. Ini tidak membuat akun Instagram otomatis login dengan akun Google.
-
-Sesi pribadi tujuan tetap disimpan. **Hentikan berbagi** pada profil penerima mengembalikannya ke sesi pribadi tersebut. Pada profil sumber, tombol itu mengembalikan semua penerima ke sesi pribadi masing-masing. Tab profil yang berubah ditutup; buka lagi situs yang ingin digunakan.
-
-Jika tujuan sebelumnya adalah sumber sebuah kelompok, anggota kelompok itu ikut dipindahkan dan dicantumkan dalam konfirmasi. Profil sumber tidak dapat dihapus selama masih dipakai profil lain. Menghapus profil penerima hanya membersihkan sesi pribadinya, bukan sesi sumber.
-
-**Pilih semua** berlaku untuk profil yang ada saat itu. Profil baru tetap pribadi sampai dipilih untuk berbagi. Pilihan berbagi bertahan setelah restart. Login mengikuti aturan situs dan tidak dijamin aktif selamanya.
-
-Tes `tests/sharing.cjs` memverifikasi konfirmasi dibatalkan, berbagi pilihan/semua, logout bersama, pemulihan sesi pribadi, restart, penghapusan penerima, dan pintasan Google. Semuanya menggunakan data sintetis localhost.
-
-## Model Context Protocol (MCP) & Integrasi Editor AI
-
-Hero Browser menyediakan **113 MCP tool**. Secara default hanya preset **core** (33 tool esensial) yang aktif supaya hemat token; agent bisa membuka preset `automation`, `data`, atau `all` dengan `browser_set_tool_preset`, atau set env `HERO_TOOL_PROFILE=all`. Tool-tool ini dapat dihubungkan ke berbagai Code Editor dan AI Client favorit Anda (Cursor, VS Code Cline/Roo, Windsurf, Claude Desktop, Zed, Antigravity, dll).
-
-📖 **[BACA PANDUAN LENGKAP INTEGRASI MULTI-EDITOR (docs/mcp-client-setup.md)](docs/mcp-client-setup.md)**
-
-### Konfigurasi Cepat (Quickstart MCP JSON)
-
-Tambahkan blok berikut ke konfigurasi MCP editor Anda:
-
-```json
-{
-  "mcpServers": {
-    "hero-browser": {
-      "command": "node",
-      "args": ["/path/ke/hero-browser/dist/mcp/index.js"]
-    }
-  }
-}
-```
-
-Claude Code: `claude mcp add hero-browser --scope user -- node /path/ke/hero-browser/dist/mcp/index.js`
-
-| Editor / AI Client | Lokasi File Konfigurasi |
-|---|---|
-| **Cursor** | `.cursor/mcp.json` di root proyek atau *Cursor Settings → Features → MCP* |
-| **VS Code (Cline / Roo)** | `cline_mcp_settings.json` atau via tab MCP Servers di sidebar Cline |
-| **Windsurf** | `%USERPROFILE%\.codeium\windsurf\mcp_config.json` |
-| **Claude Desktop** | `%APPDATA%\Claude\claude_desktop_config.json` |
-| **Antigravity / Gemini** | `mcp_config.json` pada folder workspace |
-
-### Alur Agen Otomasi & Web Data OS
-
-1. `browser_get_profile_logins` atau `browser_list_profiles` untuk mengecek profil mana yang sudah login ke platform target (TikTok, YouTube, Instagram, X, GitHub, dll.) melalui `loggedInServices`.
-2. `browser_start_task({ profileId })` menggunakan profil yang sudah login untuk menghasilkan `taskId` dan mengunci sesi.
-3. **Membaca informasi:** `browser_read_text({ taskId, url? })` mengubah halaman menjadi markdown ringkas ala lynx dengan tautan bernomor `[teks][n]`. Mode `fetch` mengunduh HTML dengan cookie profil tanpa menjalankan JavaScript, jadi halaman berat tidak membuat agent hang.
-4. **Berinteraksi:** `browser_observe` (elemen bernomor; tombol kembar diberi konteks `(dekat: ...)`), lalu `browser_act`, `browser_click` dengan `elementId`, atau `browser_fill_form`. `browser_act` menolak target ambigu dengan `ELEMENT_AMBIGUOUS` beserta kandidatnya, tidak menebak.
-5. **Pemulihan:** `PAGE_UNRESPONSIVE` → `browser_read_text` lalu `browser_reload({ force: true })`; cache usang → `browser_reload({ hard: true })`; aplikasi macet total → `browser_restart_app`.
-6. Gunakan `browser_set_visibility({ taskId, visible: false })` jika ingin berjalan dalam mode Headless.
-7. **Human Intervention & Deteksi CAPTCHA:** Hero Browser otomatis mendeteksi tantangan keamanan bot (TikTok SecSDK slider/rotate/2-objects puzzle, Cloudflare Turnstile, reCAPTCHA, hCaptcha, Arkose, Geetest, DataDome). Saat tantangan terdeteksi, tugas otomatis dialihkan ke manusia (`human_required`) atau agent dapat memanggil `browser_request_human_intervention`. Jendela Hero Browser akan memunculkan banner intervensi (puzzle/bot alert) agar pengguna dapat menyelesaikannya langsung di browser lalu klik "Lanjutkan".
-
-8. **Multi-Strategy Data Extraction:** Panggil `data_extract_multistrategy` untuk ekstraksi data 6 layer otomatis (CDP Network response, embedded hydration JSON, JSON-LD, DOM, dan ARIA).
-9. **Selector Self-Healing:** Jika website target mengubah markup / class CSS, `data_heal_selector` otomatis memulihkan selector berdasarkan atribut semantik.
-10. `browser_complete_task({ taskId })` melepaskan kunci sesi setelah ekstraksi selesai.
-
-### Ringkasan Katalog MCP Tool
-
-| Domain | Total | Contoh Tool Utama |
-|---|---|---|
-| **Core Browser & Control** | 28 tools | `browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_set_visibility`, `browser_evaluate`, `browser_request_human_intervention` |
-| **Data Storage & Analytics** | 36 tools | `data_store_document`, `data_query_documents`, `data_search_records` (FTS5), `data_clean_text`, `data_detect_diff`, `data_create_job`, `data_build_dataset` |
-| **Web Data OS Enterprise** | 14 tools | `data_extract_multistrategy`, `data_heal_selector`, `data_detect_drift`, `data_get_network_exchanges`, `data_get_network_recipe`, `data_replay_network_recipe`, `data_collect_stream`, `data_copilot_synthesize`, `data_get_lineage` |
-
-Task dijeda tetap mengunci seluruh kelompok sesi bersama. Jika profil aktif berubah manual, aktifkan kembali profil task sebelum melanjutkan. Operasi bersamaan mendapat BROWSER_BUSY.
-
-### Pembatalan dan data sensitif
-
-Timeout menghentikan request; pembatalan MCP diteruskan ke penantian browser dan task. Klik yang sudah terjadi tidak dapat diurungkan. Runner tidak mengulangi tindakan otomatis saat respons gagal diterima.
-
-Pembacaan DOM bekerja pada salinan tersaring; password, hidden input, nilai formulir dan script tidak dikirim. Audit tidak menyimpan isi ketikan. Screenshot tetap memuat konten yang terlihat pada layar.
-
-Lihat [arsitektur](docs/architecture.md) dan [checklist penyelesaian audit](docs/todo-status.md) untuk bukti pengujian serta batas implementasi.
-
-### Memakai pembaruan tanpa mereset login
-
-Lokasi data dan identitas partisi profil tidak berubah. Ketika siap, klik Simpan sekarang, lalu tutup dan buka aplikasi secara normal untuk memakai kode baru. Jangan hapus profil atau folder data untuk memperbarui aplikasi. Sesi login tetap tunduk pada kebijakan situs.
+Required Notice: Copyright (c) 2026 novantio (https://github.com/novantio/Browser-mcp-hero)

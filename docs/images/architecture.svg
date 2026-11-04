@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="t d">
+  <title id="t">Hero Browser architecture</title>
+  <desc id="d">An AI client talks to the Hero MCP server over stdio. The server talks to the Hero Browser Electron app over an authenticated local RPC. A human works in the same window and takes over for CAPTCHA and login.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a9bfff"/>
+    </marker>
+    <marker id="arrowO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#f5a623"/>
+    </marker>
+    <style>
+      .f{font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+      .box{fill:#16213f;stroke:#a9bfff;stroke-opacity:.45}
+      .h{font-size:22px;font-weight:700;fill:#ffffff}
+      .s{font-size:15px;fill:#aebbe3}
+      .l{font-size:14px;fill:#8c9bc7}
+      .pill{fill:#0c1427;stroke:#a9bfff;stroke-opacity:.35}
+      .pt{font-size:14px;fill:#dfe6ff}
+    </style>
+  </defs>
+  <rect width="1200" height="460" rx="20" fill="#0c1427"/>
+
+  <!-- AI client -->
+  <rect class="box" x="40" y="120" width="260" height="190" rx="16"/>
+  <text class="f h" x="64" y="158">AI client</text>
+  <text class="f s" x="64" y="184">Claude Code · Codex · Cursor</text>
+  <text class="f s" x="64" y="206">Cline · Gemini CLI · opencode</text>
+  <rect class="pill" x="64" y="228" width="212" height="30" rx="15"/>
+  <text class="f pt" x="170" y="248" text-anchor="middle">+ SKILL.md (when and how)</text>
+  <text class="f l" x="64" y="288">Never sees passwords</text>
+
+  <!-- MCP server -->
+  <rect class="box" x="400" y="120" width="260" height="190" rx="16"/>
+  <text class="f h" x="424" y="158">Hero MCP server</text>
+  <text class="f s" x="424" y="184">dist/mcp/index.js</text>
+  <rect class="pill" x="424" y="200" width="212" height="30" rx="15"/>
+  <text class="f pt" x="530" y="220" text-anchor="middle">33 core tools by default</text>
+  <rect class="pill" x="424" y="240" width="212" height="30" rx="15"/>
+  <text class="f pt" x="530" y="260" text-anchor="middle">113 tools with preset “all”</text>
+  <text class="f l" x="424" y="292">Task locks · audit log</text>
+
+  <!-- App -->
+  <rect class="box" x="760" y="60" width="400" height="310" rx="16"/>
+  <text class="f h" x="784" y="98">Hero Browser app</text>
+  <text class="f s" x="784" y="122">Electron + Chromium, runs on your machine</text>
+  <rect class="pill" x="784" y="142" width="170" height="34" rx="17"/><text class="f pt" x="869" y="164" text-anchor="middle">Tabs &amp; navigation</text>
+  <rect class="pill" x="968" y="142" width="170" height="34" rx="17"/><text class="f pt" x="1053" y="164" text-anchor="middle">Persistent profiles</text>
+  <rect class="pill" x="784" y="186" width="170" height="34" rx="17"/><text class="f pt" x="869" y="208" text-anchor="middle">Challenge detection</text>
+  <rect class="pill" x="968" y="186" width="170" height="34" rx="17"/><text class="f pt" x="1053" y="208" text-anchor="middle">Data extraction</text>
+  <rect class="pill" x="784" y="230" width="170" height="34" rx="17"/><text class="f pt" x="869" y="252" text-anchor="middle">Network capture</text>
+  <rect class="pill" x="968" y="230" width="170" height="34" rx="17"/><text class="f pt" x="1053" y="252" text-anchor="middle">Selector healing</text>
+  <text class="f l" x="784" y="300">Cookies, localStorage and cache stay per profile</text>
+  <text class="f l" x="784" y="322">Remote pages get no Node.js and no file access</text>
+
+  <!-- arrows -->
+  <line x1="300" y1="215" x2="398" y2="215" stroke="#a9bfff" stroke-width="2.5" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <text class="f l" x="349" y="200" text-anchor="middle">stdio</text>
+  <text class="f l" x="349" y="238" text-anchor="middle">JSON-RPC</text>
+  <line x1="660" y1="215" x2="758" y2="215" stroke="#a9bfff" stroke-width="2.5" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <text class="f l" x="709" y="198" text-anchor="middle">127.0.0.1</text>
+  <text class="f l" x="709" y="236" text-anchor="middle">token auth</text>
+
+  <!-- human -->
+  <g transform="translate(880 396)">
+    <circle cx="0" cy="0" r="0" fill="none"/>
+    <rect x="-120" y="-6" width="240" height="46" rx="23" fill="#3a2a10" stroke="#f5a623" stroke-opacity=".85"/>
+    <text class="f" x="0" y="23" text-anchor="middle" font-size="17" font-weight="700" fill="#f5c26b">You: log in, solve CAPTCHA</text>
+  </g>
+  <line x1="880" y1="392" x2="880" y2="372" stroke="#f5a623" stroke-width="2.5" marker-end="url(#arrowO)"/>
+  <text class="f l" x="1010" y="424">same window, same session</text>
+</svg>

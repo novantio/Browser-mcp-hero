@@ -19,3 +19,9 @@ desktop_*.png
 screenshot_*.png
 artifacts/
 
+
+# README images are committed on purpose
+!docs/images/*.png
+
+# Built skill archive
+dist-skill/

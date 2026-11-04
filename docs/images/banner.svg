@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" role="img" aria-labelledby="t d">
+  <title id="t">Hero Browser</title>
+  <desc id="d">Hero Browser: a browser that people and AI agents share, exposed through MCP tools.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c1427"/>
+      <stop offset="1" stop-color="#1a2547"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a9bfff"/>
+      <stop offset="1" stop-color="#6f8dff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#6f8dff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#6f8dff" stop-opacity="0"/>
+    </radialGradient>
+    <style>
+      .f{font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+      .chip{fill:#ffffff;fill-opacity:.06;stroke:#a9bfff;stroke-opacity:.35}
+    </style>
+  </defs>
+  <rect width="1280" height="340" rx="22" fill="url(#bg)"/>
+  <rect width="1280" height="340" rx="22" fill="url(#glow)"/>
+
+  <!-- logo mark -->
+  <g transform="translate(84 86)">
+    <rect width="112" height="112" rx="28" fill="url(#mark)"/>
+    <text x="52" y="82" text-anchor="middle" class="f" font-size="82" font-style="italic" font-weight="700" fill="#0c1427">h</text>
+    <path d="M78 30 L98 30 L98 50 M98 30 L74 54" fill="none" stroke="#0c1427" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="232" y="150" class="f" font-size="64" font-weight="700" fill="#ffffff" letter-spacing="-1">Hero Browser</text>
+  <text x="234" y="196" class="f" font-size="26" fill="#c9d4f5">A browser that people and AI agents share.</text>
+  <text x="234" y="232" class="f" font-size="20" fill="#8c9bc7">Electron runtime · MCP server · persistent logins</text>
+
+  <!-- chips -->
+  <g class="f" font-size="18" font-weight="600" fill="#dfe6ff">
+    <rect class="chip" x="84" y="262" width="176" height="42" rx="21"/>
+    <text x="172" y="289" text-anchor="middle">113 MCP tools</text>
+    <rect class="chip" x="274" y="262" width="214" height="42" rx="21"/>
+    <text x="381" y="289" text-anchor="middle">Persistent profiles</text>
+    <rect class="chip" x="502" y="262" width="214" height="42" rx="21"/>
+    <text x="609" y="289" text-anchor="middle">Human-in-the-loop</text>
+    <rect class="chip" x="730" y="262" width="150" height="42" rx="21"/>
+    <text x="805" y="289" text-anchor="middle">Local-first</text>
+  </g>
+
+  <!-- decorative window -->
+  <g transform="translate(930 70)">
+    <rect width="290" height="200" rx="16" fill="#0c1427" stroke="#a9bfff" stroke-opacity=".4"/>
+    <rect width="290" height="34" rx="16" fill="#16213f"/>
+    <rect y="18" width="290" height="16" fill="#16213f"/>
+    <circle cx="20" cy="17" r="5" fill="#ff7a7a"/><circle cx="38" cy="17" r="5" fill="#ffc857"/><circle cx="56" cy="17" r="5" fill="#5fd0a8"/>
+    <rect x="76" y="9" width="194" height="16" rx="8" fill="#0c1427"/>
+    <rect x="18" y="52" width="150" height="14" rx="7" fill="#2b3a66"/>
+    <rect x="18" y="76" width="210" height="10" rx="5" fill="#1f2b4f"/>
+    <rect x="18" y="94" width="180" height="10" rx="5" fill="#1f2b4f"/>
+    <rect x="18" y="112" width="196" height="10" rx="5" fill="#1f2b4f"/>
+    <rect x="18" y="140" width="254" height="40" rx="10" fill="#3a2a10" stroke="#f5a623" stroke-opacity=".8"/>
+    <circle cx="38" cy="160" r="8" fill="#f5a623"/>
+    <rect x="56" y="152" width="120" height="8" rx="4" fill="#f5c26b"/>
+    <rect x="56" y="166" width="88" height="6" rx="3" fill="#9a7a3c"/>
+    <rect x="196" y="152" width="64" height="16" rx="8" fill="#f5a623"/>
+  </g>
+</svg>

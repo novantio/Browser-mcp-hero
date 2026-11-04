@@ -1,24 +1,26 @@
-# Instalasi Hero Browser (untuk AI agent dan manusia)
+# Installing Hero Browser (for AI agents and people)
 
-Dokumen ini ditulis supaya AI agent (Claude Code, Codex, Cursor, Cline, Gemini CLI, opencode, dll.) bisa memasang Hero Browser sendiri. Cukup beri agent link ini:
+🌐 **English** · [Bahasa Indonesia](INSTALL.id.md)
+
+This guide is written so an AI agent (Claude Code, Codex, Cursor, Cline, Gemini CLI, opencode, ...) can install Hero Browser by itself. Give the agent this link:
 
 ```text
-Pasang Hero Browser mengikuti https://github.com/novantio/Browser-mcp-hero/blob/main/docs/INSTALL.md
+Install Hero Browser by following https://github.com/novantio/Browser-mcp-hero/blob/main/docs/INSTALL.md
 ```
 
-Ikuti langkah berurutan. Setiap langkah punya perintah verifikasi; jangan lanjut kalau verifikasinya gagal.
+Follow the steps in order. Every step has a verification command; do not continue if it fails.
 
-## 1. Prasyarat
+## 1. Prerequisites
 
-| Kebutuhan | Cek | Catatan |
+| Need | Check | Notes |
 |---|---|---|
-| Node.js 22 atau lebih baru | `node -v` | Unduh dari https://nodejs.org bila belum ada |
+| Node.js 22 or newer | `node -v` | Download from https://nodejs.org if missing |
 | Git | `git --version` | |
-| OS desktop | Windows 10/11, macOS, atau Linux dengan desktop | Hero adalah aplikasi Electron dengan jendela; di Linux tanpa layar jalankan lewat `xvfb-run` |
+| Desktop OS | Windows 10/11, macOS, or Linux with a desktop | Hero is an Electron app with a window; on a headless Linux box run it through `xvfb-run` |
 
-## 2. Clone dan build
+## 2. Clone and build
 
-Pilih folder instalasi. Contoh di bawah memakai `~/tools/hero-browser`; di Windows misalnya `C:/tools/hero-browser`. Selalu pakai garis miring `/` pada path.
+Pick an install folder. The examples use `~/tools/hero-browser`; on Windows, for example, `C:/tools/hero-browser`. Always use forward slashes `/` in paths.
 
 ```sh
 git clone https://github.com/novantio/Browser-mcp-hero.git ~/tools/hero-browser
@@ -27,31 +29,33 @@ npm ci
 npm run build
 ```
 
-Verifikasi:
+Verify:
 
 ```sh
 node -e "require('./dist/mcp/index.js'); console.log('build OK')"
 ```
 
-Catat path absolut file server MCP. Langkah berikutnya menyebutnya `HERO_MCP`:
+Note the absolute path of the MCP server file. The next steps call it `HERO_MCP`:
 
 ```sh
 node -p "require('path').resolve('dist/mcp/index.js').split(require('path').sep).join('/')"
 ```
 
-## 3. Jalankan aplikasinya sekali
+## 3. Run the app once
 
 ```sh
 npm start
 ```
 
-Jendela Hero Browser terbuka dan panel kanan bawah menampilkan **MCP AKTIF**. Setelah ini server MCP juga bisa menyalakan aplikasi sendiri bila belum berjalan, jadi langkah ini cukup sekali untuk memastikan Electron jalan di mesin ini.
+The Hero Browser window opens and the lower-right panel shows **MCP AKTIF** (MCP active). After this the MCP server can also start the app by itself when it is not running, so this step is only needed once to confirm Electron works on this machine.
 
-Login ke situs yang dibutuhkan (TikTok, YouTube, Instagram, X, Google, ...) langsung di jendela Hero, per profil. Agent tidak pernah menerima password; sesi login disimpan di profil.
+Log in to the sites you need (TikTok, YouTube, Instagram, X, Google, ...) directly in the Hero window, per profile. The agent never receives a password; login sessions are kept in the profile.
 
-## 4. Daftarkan server MCP ke client
+> The Hero window is currently in Indonesian only. The buttons mentioned in these docs keep their on-screen names, with the English meaning in brackets.
 
-Ganti `HERO_MCP` dengan path dari langkah 2.
+## 4. Register the MCP server in your client
+
+Replace `HERO_MCP` with the path from step 2.
 
 ### Claude Code
 
@@ -59,7 +63,7 @@ Ganti `HERO_MCP` dengan path dari langkah 2.
 claude mcp add hero-browser --scope user -- node HERO_MCP
 ```
 
-Cek: `claude mcp list` menampilkan `hero-browser` dengan status connected.
+Check: `claude mcp list` shows `hero-browser` as connected.
 
 ### Codex CLI (`~/.codex/config.toml`)
 
@@ -69,7 +73,7 @@ command = "node"
 args = ["HERO_MCP"]
 ```
 
-### Client berbasis JSON (Cursor, Claude Desktop, Cline/Roo, Windsurf, Gemini CLI, Antigravity)
+### JSON-based clients (Cursor, Claude Desktop, Cline/Roo, Windsurf, Gemini CLI, Antigravity)
 
 ```json
 {
@@ -82,7 +86,7 @@ args = ["HERO_MCP"]
 }
 ```
 
-Lokasi file konfigurasi per editor ada di [mcp-client-setup.md](mcp-client-setup.md).
+The config file location for each editor is in [mcp-client-setup.md](mcp-client-setup.md).
 
 ### opencode (`opencode.json`)
 
@@ -94,25 +98,25 @@ Lokasi file konfigurasi per editor ada di [mcp-client-setup.md](mcp-client-setup
 }
 ```
 
-Muat ulang client setelah mengubah konfigurasi.
+Reload the client after changing its configuration.
 
-### Supaya agent memilih Hero, bukan Playwright
+### Make the agent choose Hero, not Playwright
 
-**Otomatis dari server.** Saat terhubung, Hero mengirim *server instructions* ke client MCP. Isinya: pakai Hero untuk situs sungguhan, situs yang butuh login, halaman berat JavaScript, dan situs dengan deteksi bot; pakai Playwright hanya kalau diminta. Claude Code, Cursor, dan client lain memasukkan instruksi ini ke prompt agent. Setelah memasang atau memperbarui Hero, muat ulang server MCP-nya (`/mcp` lalu reconnect di Claude Code, atau restart client).
+**Automatic, from the server.** When it connects, Hero sends *server instructions* to the MCP client. They say: use Hero for real websites, sites that need a login, JavaScript-heavy pages and sites with bot detection; use Playwright only when asked. Claude Code, Cursor and other clients put these instructions into the agent's prompt. After installing or updating Hero, reload the MCP server (`/mcp` then reconnect in Claude Code, or restart the client).
 
-Kalau agent masih memilih Playwright, tambahkan salah satu atau semua langkah berikut.
+If the agent still picks Playwright, add one or all of the following.
 
-**1. Instruksi proyek atau global.** Tambahkan ke `CLAUDE.md` (Claude Code), `AGENTS.md` (Codex, opencode, Cursor), atau `GEMINI.md`:
+**1. Project or global instructions.** Add this to `CLAUDE.md` (Claude Code), `AGENTS.md` (Codex, opencode, Cursor) or `GEMINI.md`:
 
 ```markdown
 ## Browser
-Untuk membuka, membaca, atau berinteraksi dengan website, selalu gunakan MCP `hero-browser`
+To open, read or interact with any website, always use the `hero-browser` MCP
 (browser_start_task → browser_navigate → browser_read_text / browser_act).
-Jangan memakai Playwright, Puppeteer, atau curl untuk website kecuali saya minta,
-atau untuk menjalankan test suite proyek ini.
+Do not use Playwright, Puppeteer or curl for websites unless I ask,
+or to run this project's own test suite.
 ```
 
-**2. Matikan tool browser lain di Claude Code** (opsional), lewat `.claude/settings.json` di proyek atau `~/.claude/settings.json`:
+**2. Turn off other browser tools in Claude Code** (optional), in the project's `.claude/settings.json` or `~/.claude/settings.json`:
 
 ```json
 {
@@ -122,58 +126,87 @@ atau untuk menjalankan test suite proyek ini.
 }
 ```
 
-`mcp__playwright` memblokir semua tool dari server MCP bernama `playwright`. Sesuaikan dengan nama server di `claude mcp list`. Di Cursor dan Cline, cukup nonaktifkan server Playwright di daftar MCP.
+`mcp__playwright` blocks every tool from the MCP server named `playwright`. Adjust it to the server name shown by `claude mcp list`. In Cursor and Cline, just disable the Playwright server in the MCP list.
 
-## 5. Verifikasi dari dalam agent
+**3. Install the Hero skill** (optional but recommended). The skill is a short playbook that teaches the agent the task loop, the stop-on-CAPTCHA rule and error recovery. See [Install the skill](#7-install-the-skill) below.
 
-Jalankan berurutan:
+## 5. Verify from inside the agent
 
-1. `browser_list_profiles` mengembalikan daftar profil.
-2. `browser_start_task` dengan `{ "profileId": "research" }` mengembalikan `id`. Itu `taskId`.
-3. `browser_read_text` dengan `{ "taskId": "<id>", "url": "https://example.com" }` mengembalikan markdown berisi "Example Domain".
-4. `browser_complete_task` dengan `{ "taskId": "<id>" }`.
+Run these in order:
 
-Kalau keempatnya berhasil, instalasi selesai.
+1. `browser_list_profiles` returns the profile list.
+2. `browser_start_task` with `{ "profileId": "research" }` returns an `id`. That is the `taskId`.
+3. `browser_read_text` with `{ "taskId": "<id>", "url": "https://example.com" }` returns markdown containing "Example Domain".
+4. `browser_complete_task` with `{ "taskId": "<id>" }`.
 
-## 6. Cara pakai yang disarankan
+If all four succeed, the installation is done.
 
-Secara default hanya preset **core** (33 tool) yang aktif supaya hemat token. Tambah tool bila perlu dengan `browser_set_tool_preset` (`"automation"`, `"data"`, atau `"all"`), atau set env `HERO_TOOL_PROFILE=all` pada konfigurasi MCP.
+## 6. Recommended usage
 
-Alur kerja dasar:
+By default only the **core** preset (34 tools) is active to save tokens. Add tools when needed with `browser_set_tool_preset` (`"automation"`, `"data"` or `"all"`), or set the env var `HERO_TOOL_PROFILE=all` in the MCP configuration.
 
-1. `browser_list_profiles`: pilih profil yang `loggedInServices`-nya berisi situs target.
-2. `browser_start_task({ profileId })`: simpan `taskId` untuk semua perintah berikutnya. Task yang diam lebih dari 10 menit dijeda dan otomatis lanjut pada perintah berikutnya.
-3. Untuk **mencari atau membaca informasi**, pakai `browser_read_text`. Hasilnya markdown ringkas ala lynx dengan tautan bernomor `[teks][n]` dan daftar URL di akhir. Untuk membuka tautan, panggil lagi dengan `url` dari daftar itu. Mode `fetch` tidak menjalankan JavaScript, jadi tetap jalan di halaman yang berat.
-   Situs yang isinya dibuat oleh JavaScript (TikTok, Threads, X, Instagram) kosong di mode `fetch`; hasilnya berisi `hint`. Untuk situs seperti ini:
-   1. Aktifkan mode hemat dengan `browser_set_media_mode({ taskId, mode: "lite" })`. Halaman tetap berjalan, tetapi gambar dan video tidak dimuat (teks dan font tetap), jadi lebih cepat dan hemat kuota.
-   2. Buka halamannya dengan `browser_navigate`.
-   3. Baca dengan `browser_read_text({ taskId, source: "live" })`.
+Basic workflow:
 
-   Kalau hasilnya berisi `challenge` (popup verifikasi atau deteksi AI, seperti yang sering muncul di TikTok), **berhenti**. Jangan reload atau mengulang. Panggil `browser_request_human_intervention`.
-4. Untuk **berinteraksi**, pakai `browser_navigate`, lalu `browser_observe` (elemen bernomor `[n]`; tombol kembar diberi `(dekat: ...)`), lalu `browser_act`, `browser_click` dengan `elementId`, atau `browser_fill_form` untuk formulir.
-5. Tambahkan `expect` (`{ "text": "..." }`, `{ "url": "..." }`, atau `{ "selector": "..." }`) pada navigate/click/act agar hasilnya terverifikasi dalam satu langkah.
-6. Ketemu CAPTCHA atau login manual: `browser_request_human_intervention`. Untuk situs dengan anti-fraud ketat (marketplace, bank), biarkan **manusia** yang login langsung di jendela Hero; percobaan login berulang oleh agent bisa membuat akun diblokir.
-7. **Profil:** `browser_duplicate_profile({ profileId, name })` membuat profil baru yang membawa cookie login profil asal (misal Google a1), `browser_rename_profile`, dan `browser_delete_profile({ profileId, confirm: true })` untuk membersihkan profil sementara. `browser_create_profile` tidak mengganti profil aktif manusia kecuali `switchTo: true`. Bila task berjalan di profil yang belum aktif, panggil `browser_switch_profile` dulu.
-8. Selesai: `browser_complete_task`.
+1. `browser_list_profiles`: pick a profile whose `loggedInServices` contains the target site.
+2. `browser_start_task({ profileId })`: keep the `taskId` for every following call. A task that sits idle for more than 10 minutes is paused and resumes automatically on the next command.
+3. To **search or read information**, use `browser_read_text`. The result is compact lynx-style markdown with numbered links `[text][n]` and a URL list at the end. To open a link, call it again with a `url` from that list. Fetch mode runs no JavaScript, so it still works on heavy pages.
+   Sites whose content is built by JavaScript (TikTok, Threads, X, Instagram) come back empty in fetch mode; the result carries a `hint`. For those sites:
+   1. Turn on low-data mode with `browser_set_media_mode({ taskId, mode: "lite" })`. The page still runs but images and video are not loaded (text and fonts are), so it is faster and uses less data.
+   2. Open the page with `browser_navigate`.
+   3. Read it with `browser_read_text({ taskId, source: "live" })`.
 
-## 7. Pemulihan saat ada masalah
+   If the result contains `challenge` (a verification popup or AI detection, common on TikTok), **stop**. Do not reload or retry. Call `browser_request_human_intervention`.
+4. To **interact**, use `browser_navigate`, then `browser_observe` (numbered elements `[n]`; twin buttons get a `(dekat: ...)` hint), then `browser_act`, `browser_click` with `elementId`, or `browser_fill_form` for forms.
+5. Add `expect` (`{ "text": "..." }`, `{ "url": "..." }` or `{ "selector": "..." }`) to navigate, click and act so the result is verified in one step.
+6. On a CAPTCHA or a manual login: `browser_request_human_intervention`. For sites with strict anti-fraud (marketplaces, banks), let the **person** log in directly in the Hero window; repeated login attempts by an agent can get an account blocked.
+7. **Profiles:** `browser_duplicate_profile({ profileId, name })` makes a new profile that carries the source profile's login cookies (for example Google a1), `browser_rename_profile`, and `browser_delete_profile({ profileId, confirm: true })` to clean up a temporary profile. `browser_create_profile` does not change the person's active profile unless `switchTo: true`. If a task runs on a profile that is not active yet, call `browser_switch_profile` first.
+8. When finished: `browser_complete_task`.
 
-| Gejala / kode error | Lakukan |
+## 7. Install the skill
+
+The repository ships a playbook in [`skills/hero-browser`](../skills/hero-browser/SKILL.md). It is plain `SKILL.md`, which Claude Code, Codex CLI, Cursor, OpenCode and other agents read. It does not install Hero; it assumes steps 1 to 5 are done.
+
+Copy the folder into your agent's skills directory. Keep the folder name `hero-browser`, because it must match the `name:` in the file.
+
+| Agent | Folder |
 |---|---|
-| `PAGE_UNRESPONSIVE` (JavaScript halaman berat atau macet) | `browser_read_text` (otomatis membaca tanpa JavaScript), lalu `browser_reload` dengan `{ "force": true }` untuk memulihkan tab |
-| `ELEMENT_AMBIGUOUS` | Pilih salah satu kandidat di pesan error dan ulangi dengan `elementId`-nya |
-| Halaman tampil usang / cache | `browser_reload` dengan `{ "hard": true }` |
-| `certificate_warning` saat navigasi | Sertifikat situs memang tidak valid. Minta manusia menyetujui di jendela Hero, atau buka situs lain |
-| `BRIDGE_UNAVAILABLE` / browser macet total | `browser_restart_app` (tanpa taskId), tunggu ±10–30 detik, lalu mulai task baru |
-| `PROFILE_BUSY` | Profil dipakai task lain: `browser_list_tasks`, lalu selesaikan task itu atau pakai `browser_start_task` dengan `force: true` |
-
-Dari terminal:
+| Claude Code (all projects) | `~/.claude/skills/hero-browser/` |
+| Claude Code (one project) | `<project>/.claude/skills/hero-browser/` |
+| Other agents | Check the agent's documentation for its skills directory |
 
 ```sh
-npm run restart   # build ulang + buka ulang Hero yang sedang berjalan (atau menyalakannya)
+# Claude Code, all projects
+mkdir -p ~/.claude/skills
+cp -r skills/hero-browser ~/.claude/skills/
 ```
 
-## 8. Memperbarui
+On Windows PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse skills\hero-browser "$HOME\.claude\skills\"
+```
+
+Restart the agent session. Ask it something like "open example.com and read it with Hero" and check that it starts with `browser_list_profiles`.
+
+## 8. Recovery when something goes wrong
+
+| Symptom / error code | Do this |
+|---|---|
+| `PAGE_UNRESPONSIVE` (heavy or stuck page JavaScript) | `browser_read_text` (reads without JavaScript automatically), then `browser_reload` with `{ "force": true }` to recover the tab |
+| `ELEMENT_AMBIGUOUS` | Pick one candidate from the error message and retry with its `elementId` |
+| Page looks stale / cached | `browser_reload` with `{ "hard": true }` |
+| `certificate_warning` on navigation | The site certificate really is invalid. Ask the person to approve it in the Hero window, or open another site |
+| `BRIDGE_UNAVAILABLE` / total freeze | `browser_restart_app` (no taskId), wait about 10 to 30 seconds, then start a new task |
+| `PROFILE_BUSY` | The profile is used by another task: `browser_list_tasks`, then finish that task or use `browser_start_task` with `force: true` |
+
+From a terminal:
+
+```sh
+npm run restart   # rebuild + reopen the running Hero (or start it)
+```
+
+## 9. Updating
 
 ```sh
 cd ~/tools/hero-browser
@@ -182,4 +215,4 @@ npm ci
 npm run restart
 ```
 
-Data profil dan login tidak terhapus saat update (`%APPDATA%/Hero Browser Profiles/` di Windows, `~/Library/Application Support/Hero Browser Profiles/` di macOS, `~/.config/Hero Browser Profiles/` di Linux). Setelah update, muat ulang server MCP di client (misalnya `/mcp` di Claude Code) supaya daftar tool baru terbaca.
+Profile data and logins are not deleted by an update (`%APPDATA%/Hero Browser Profiles/` on Windows, `~/Library/Application Support/Hero Browser Profiles/` on macOS, `~/.config/Hero Browser Profiles/` on Linux). After an update, reload the MCP server in your client (for example `/mcp` in Claude Code) so the new tool list is read. If `skills/hero-browser` changed, copy it again.

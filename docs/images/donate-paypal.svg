@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="52" viewBox="0 0 240 52" role="img" aria-label="Donate via PayPal">
+  <title>Donate via PayPal</title>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6fed"/>
+      <stop offset="1" stop-color="#1f4fc4"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="52" rx="26" fill="url(#g)"/>
+  <path d="M34 36 C 20 27, 20 17, 28.5 15.5 C 32.5 14.8, 34 17.5, 34 17.5 C 34 17.5, 35.5 14.8, 39.5 15.5 C 48 17, 48 27, 34 36 Z" fill="#ffffff"/>
+  <text x="62" y="32" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#ffffff">Donate via PayPal</text>
+</svg>
