@@ -54,8 +54,12 @@ export async function command(value: BrowserCommand, feedbackId = 'profile-feedb
 /** Tells the main process where the web page view goes; the page fills whatever the panel leaves. */
 export function reportBounds(): void {
   const rect = element('browser-surface').getBoundingClientRect();
-  void window.browser.setBounds({ x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) })
-    .catch(() => showError(t('error.bounds')));
+  const width = Math.round(rect.width);
+  const height = Math.round(rect.height);
+  if (width > 0 && height > 0) {
+    void window.browser.setBounds({ x: Math.round(rect.x), y: Math.round(rect.y), width, height })
+      .catch(() => showError(t('error.bounds')));
+  }
   syncOverlay();
 }
 

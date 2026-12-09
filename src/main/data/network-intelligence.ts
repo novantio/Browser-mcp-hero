@@ -4,20 +4,57 @@ import type { NetworkRecord, NetworkRecipe, Json } from '../../shared/data-contr
 import { redactText } from '../../shared/redaction';
 import { RpcError } from '../../shared/rpc-error';
 
+interface PendingNetworkEntry extends Partial<NetworkRecord> {
+  contentsId?: number;
+  frameId?: string;
+  loaderId?: string;
+}
+
+const MAX_PENDING_AGE_MS = 60_000;
+const MAX_RECORDS = 500;
+
 export class NetworkIntelligence {
   private readonly records: NetworkRecord[] = [];
-  private readonly pendingRequests = new Map<string, Partial<NetworkRecord>>();
+  private readonly pendingRequests = new Map<string, PendingNetworkEntry>();
   private readonly recipes = new Map<string, NetworkRecipe>();
   private readonly attachedIds = new Set<number>();
+  private readonly contentsMap = new Map<number, WebContents>();
   private currentAction = '';
 
   setAction(action: string): void {
     this.currentAction = action;
   }
 
-  attach(contents: WebContents): void {
+  clearPendingForContents(contentsId: number): void {
+    for (const [key, pending] of this.pendingRequests.entries()) {
+      if (pending.contentsId === contentsId) {
+        this.pendingRequests.delete(key);
+      }
+    }
+  }
+
+  private pruneStalePending(now = Date.now()): void {
+    for (const [key, pending] of this.pendingRequests.entries()) {
+      const age = now - (pending.timestamp || now);
+      if (age > MAX_PENDING_AGE_MS) {
+        this.pendingRequests.delete(key);
+      }
+    }
+  }
+
+  attach(contents: WebContents, forceReenable = false): void {
     const id = contents.id;
-    if (this.attachedIds.has(id)) return;
+    if (this.attachedIds.has(id)) {
+      if (forceReenable && !contents.isDestroyed()) {
+        try {
+          if (!contents.debugger.isAttached()) {
+            contents.debugger.attach('1.3');
+          }
+          contents.debugger.sendCommand('Network.enable', { maxPostDataSize: 65536 }).catch(() => {});
+        } catch {}
+      }
+      return;
+    }
 
     try {
       if (!contents.debugger.isAttached()) {
@@ -25,16 +62,33 @@ export class NetworkIntelligence {
       }
       contents.debugger.sendCommand('Network.enable', { maxPostDataSize: 65536 }).catch(() => {});
       this.attachedIds.add(id);
+      this.contentsMap.set(id, contents);
 
       contents.debugger.on('message', (_event, method, params: any) => {
         try {
           if (method === 'Network.requestWillBeSent') {
             const reqId = String(params.requestId);
+            const url = String(params.request?.url || '');
+            // When top-level document navigation starts, clear older pending requests for this tab
+            if (params.type === 'Document' && (!params.frameId || params.Initiator?.type === 'other')) {
+              for (const [k, existing] of this.pendingRequests.entries()) {
+                if (existing.contentsId === id && existing.loaderId && params.loaderId && existing.loaderId !== String(params.loaderId)) {
+                  this.pendingRequests.delete(k);
+                }
+              }
+            }
+            if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('devtools:')) {
+              return;
+            }
             this.pendingRequests.set(reqId, {
               id: randomUUID(),
               requestId: reqId,
-              url: params.request.url,
+              contentsId: id,
+              frameId: params.frameId ? String(params.frameId) : undefined,
+              loaderId: params.loaderId ? String(params.loaderId) : undefined,
+              url,
               method: params.request.method,
+              resourceType: typeof params.type === 'string' ? params.type : undefined,
               requestHeaders: params.request.headers || {},
               postData: params.request.postData,
               timestamp: Date.now(),
@@ -54,10 +108,16 @@ export class NetworkIntelligence {
             if (!pending || !pending.url) return;
 
             const durationMs = Date.now() - (pending.timestamp || Date.now());
+            if (typeof params.encodedDataLength === 'number' && Number.isFinite(params.encodedDataLength)) {
+              pending.encodedDataLength = params.encodedDataLength;
+            }
             const mime = (pending.mimeType || '').toLowerCase();
+            const isStaticAsset = mime.includes('javascript') || mime.includes('ecmascript') || mime.includes('css') || mime.includes('html') || mime.includes('image/') || mime.includes('font/') || mime.includes('audio/') || mime.includes('video/') || mime.includes('wasm');
+            const isJsonLike = mime.includes('json') || mime.includes('graphql');
+            const isCapturableText = !isStaticAsset && (isJsonLike || mime.includes('text/plain') || mime.includes('xml') || mime.includes('csv'));
 
-            // Ambil response body jika JSON atau text
-            if (mime.includes('json') || mime.includes('text') || mime.includes('javascript')) {
+            // Only fetch response bodies over CDP for JSON/API/text payloads, avoiding multi-MB static JS/CSS/HTML transfers
+            if (isCapturableText) {
               contents.debugger.sendCommand('Network.getResponseBody', { requestId: reqId })
                 .then((bodyRes: any) => {
                   let bodyStr = bodyRes.body || '';
@@ -68,17 +128,23 @@ export class NetworkIntelligence {
                   }
 
                   let jsonBody: Json | undefined = undefined;
-                  try {
-                    jsonBody = JSON.parse(bodyStr);
-                  } catch {}
+                  const trimmed = bodyStr.trimStart();
+                  if (isJsonLike || trimmed.startsWith('{') || trimmed.startsWith('[')) {
+                    try {
+                      jsonBody = JSON.parse(bodyStr);
+                    } catch {}
+                  }
 
                   const completeRecord: NetworkRecord = {
                     id: pending.id || randomUUID(),
                     requestId: reqId,
+                    contentsId: pending.contentsId ?? id,
                     url: pending.url || '',
                     method: pending.method || 'GET',
                     status: pending.status || 200,
                     mimeType: pending.mimeType || mime,
+                    ...(pending.resourceType ? { resourceType: pending.resourceType } : {}),
+                    ...(pending.encodedDataLength !== undefined ? { encodedDataLength: pending.encodedDataLength } : {}),
                     requestHeaders: pending.requestHeaders || {},
                     responseHeaders: pending.responseHeaders || {},
                     postData: pending.postData,
@@ -114,20 +180,31 @@ export class NetworkIntelligence {
         } catch {}
       });
 
+      contents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
+        if (isMainFrame && !isInPlace) {
+          this.clearPendingForContents(id);
+        }
+      });
+
       contents.on('destroyed', () => {
         this.attachedIds.delete(id);
+        this.contentsMap.delete(id);
+        this.clearPendingForContents(id);
       });
     } catch {}
   }
 
-  private finalizePending(pending: Partial<NetworkRecord>, reqId: string, durationMs: number): void {
+  private finalizePending(pending: PendingNetworkEntry, reqId: string, durationMs: number): void {
     const rec: NetworkRecord = {
       id: pending.id || randomUUID(),
       requestId: reqId,
+      ...(pending.contentsId !== undefined ? { contentsId: pending.contentsId } : {}),
       url: pending.url || '',
       method: pending.method || 'GET',
       status: pending.status || 200,
       mimeType: pending.mimeType || 'unknown',
+      ...(pending.resourceType ? { resourceType: pending.resourceType } : {}),
+      ...(pending.encodedDataLength !== undefined ? { encodedDataLength: pending.encodedDataLength } : {}),
       requestHeaders: pending.requestHeaders || {},
       responseHeaders: pending.responseHeaders || {},
       postData: pending.postData,
@@ -141,9 +218,155 @@ export class NetworkIntelligence {
 
   private addRecord(record: NetworkRecord): void {
     this.records.unshift(record);
-    if (this.records.length > 200) {
-      this.records.length = 200;
+    if (this.records.length > MAX_RECORDS) {
+      this.records.length = MAX_RECORDS;
     }
+  }
+
+  clearRequests(contentsId?: number): number {
+    if (contentsId === undefined) {
+      const count = this.records.length;
+      this.records.length = 0;
+      return count;
+    }
+    let removed = 0;
+    for (let i = this.records.length - 1; i >= 0; i--) {
+      if (this.records[i]?.contentsId === contentsId) {
+        this.records.splice(i, 1);
+        removed++;
+      }
+    }
+    return removed;
+  }
+
+  readRequests(options: {
+    urlPattern?: string;
+    method?: string;
+    resourceType?: string;
+    statusMin?: number;
+    statusMax?: number;
+    onlyFailed?: boolean;
+    limit?: number;
+    includeHeaders?: boolean;
+    includeBody?: boolean;
+    maxBodyLength?: number;
+    redactUrls?: boolean;
+    contentsId?: number;
+    clear?: boolean;
+  } = {}) {
+    const totalRecorded = this.records.length;
+    const inflightCount = this.getInflightCount(options.contentsId);
+    let filtered = this.records.slice();
+
+    if (options.contentsId !== undefined) {
+      filtered = filtered.filter(r => r.contentsId === undefined || r.contentsId === options.contentsId);
+    }
+    if (options.urlPattern && options.urlPattern.trim()) {
+      const raw = options.urlPattern.trim();
+      const lower = raw.toLowerCase();
+      let regex: RegExp | null = null;
+      const slashMatch = raw.match(/^\/(.+)\/([a-z]*)$/);
+      try {
+        regex = slashMatch ? new RegExp(slashMatch[1]!, slashMatch[2] || 'i') : new RegExp(raw, 'i');
+      } catch {
+        regex = null;
+      }
+      filtered = filtered.filter(r => {
+        if (r.url.toLowerCase().includes(lower)) return true;
+        return regex ? regex.test(r.url) : false;
+      });
+    }
+    if (options.method && options.method.trim()) {
+      const m = options.method.trim().toUpperCase();
+      filtered = filtered.filter(r => r.method.toUpperCase() === m);
+    }
+    if (options.resourceType && options.resourceType.trim()) {
+      const rt = options.resourceType.trim().toLowerCase();
+      filtered = filtered.filter(r =>
+        (r.resourceType || '').toLowerCase() === rt ||
+        r.mimeType.toLowerCase().includes(rt)
+      );
+    }
+    if (options.statusMin !== undefined) {
+      filtered = filtered.filter(r => r.status >= options.statusMin!);
+    }
+    if (options.statusMax !== undefined) {
+      filtered = filtered.filter(r => r.status <= options.statusMax!);
+    }
+    if (options.onlyFailed) {
+      filtered = filtered.filter(r => r.status === 0 || r.status >= 400);
+    }
+
+    const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+    const maxBodyLen = Math.min(Math.max(options.maxBodyLength ?? 20000, 100), 50000);
+    const includeHeaders = Boolean(options.includeHeaders);
+    const includeBody = Boolean(options.includeBody);
+    const redactUrls = options.redactUrls === true;
+
+    const requests = filtered.slice(0, limit).map(r => ({
+      id: r.id,
+      requestId: r.requestId,
+      url: redactUrls ? redactText(r.url) : r.url,
+      method: r.method,
+      status: r.status,
+      mimeType: r.mimeType,
+      ...(r.resourceType ? { resourceType: r.resourceType } : {}),
+      ...(r.encodedDataLength !== undefined ? { encodedDataLength: r.encodedDataLength } : {}),
+      timestamp: r.timestamp,
+      durationMs: r.durationMs,
+      ...(includeHeaders ? {
+        requestHeaders: r.requestHeaders || {},
+        responseHeaders: r.responseHeaders || {},
+      } : {}),
+      ...(includeBody ? {
+        ...(r.postData !== undefined ? { postData: r.postData.slice(0, maxBodyLen) } : {}),
+        ...(r.body !== undefined ? { body: r.body.slice(0, maxBodyLen) } : {}),
+        ...(r.jsonBody !== undefined ? { jsonBody: r.jsonBody } : {}),
+      } : {}),
+    }));
+
+    if (options.clear) {
+      this.clearRequests(options.contentsId);
+    }
+
+    return {
+      requests,
+      totalRecorded,
+      returnedCount: requests.length,
+      inflightCount,
+      ...(options.clear ? { cleared: true } : {}),
+    };
+  }
+
+  async getResponseBodyBuffer(requestIdOrRecordId: string): Promise<{ buffer: Buffer; mimeType: string; url: string }> {
+    const rec = this.records.find(r => r.requestId === requestIdOrRecordId || r.id === requestIdOrRecordId);
+    if (!rec) {
+      throw new RpcError('REQUEST_NOT_FOUND', `Network request "${requestIdOrRecordId}" tidak ditemukan di buffer.`);
+    }
+    const contents = rec.contentsId !== undefined ? this.contentsMap.get(rec.contentsId) : undefined;
+    if (contents && !contents.isDestroyed() && contents.debugger.isAttached()) {
+      try {
+        const bodyRes = (await contents.debugger.sendCommand('Network.getResponseBody', {
+          requestId: rec.requestId,
+        })) as { body?: string; base64Encoded?: boolean };
+        if (bodyRes && typeof bodyRes.body === 'string') {
+          const buffer = bodyRes.base64Encoded
+            ? Buffer.from(bodyRes.body, 'base64')
+            : Buffer.from(bodyRes.body, 'utf8');
+          return { buffer, mimeType: rec.mimeType || 'application/octet-stream', url: rec.url };
+        }
+      } catch {
+        // Fall through to cached text body if CDP evicted the response buffer.
+      }
+    }
+    if (rec.body !== undefined) {
+      return {
+        buffer: Buffer.from(rec.body, 'utf8'),
+        mimeType: rec.mimeType || 'text/plain',
+        url: rec.url,
+      };
+    }
+    throw new RpcError('BODY_UNAVAILABLE', 'Body respons tidak lagi tersedia di buffer Chromium. Gunakan browser_save_binary dengan url atau tangkap ulang request.');
   }
 
   getRequests(filter = '', limit = 50): NetworkRecord[] {
@@ -233,23 +456,27 @@ export class NetworkIntelligence {
     return results;
   }
 
-  getInflightCount(): number {
+  getInflightCount(contentsId?: number): number {
+    this.pruneStalePending();
     let count = 0;
     for (const req of this.pendingRequests.values()) {
+      if (contentsId !== undefined && req.contentsId !== undefined && req.contentsId !== contentsId) continue;
       const url = req.url || '';
-      if (!url.startsWith('data:') && !url.startsWith('devtools:')) {
+      if (!url.startsWith('data:') && !url.startsWith('blob:') && !url.startsWith('devtools:')) {
         count++;
       }
     }
     return count;
   }
 
-  getInflightRequests(): Array<{ id: string; url: string; method: string; durationMs: number }> {
+  getInflightRequests(contentsId?: number): Array<{ id: string; url: string; method: string; durationMs: number }> {
     const now = Date.now();
+    this.pruneStalePending(now);
     const result: Array<{ id: string; url: string; method: string; durationMs: number }> = [];
     for (const req of this.pendingRequests.values()) {
+      if (contentsId !== undefined && req.contentsId !== undefined && req.contentsId !== contentsId) continue;
       const url = req.url || '';
-      if (!url.startsWith('data:') && !url.startsWith('devtools:')) {
+      if (!url.startsWith('data:') && !url.startsWith('blob:') && !url.startsWith('devtools:')) {
         result.push({
           id: req.id || req.requestId || '',
           url: redactText(url),

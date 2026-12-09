@@ -147,7 +147,7 @@ export function parseCommand(value: unknown): BrowserCommand {
       data.domains.every(d => typeof d === 'string' && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(d.trim()))) {
     return { action: 'clear-site-data', profileId: data.profileId, domains: [...new Set((data.domains as string[]).map(d => d.trim().toLowerCase()))] };
   }
-  if ((data.action === 'set-stealth' || data.action === 'set-session-cookies') && typeof data.profileId === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(data.profileId) &&
+  if ((data.action === 'set-stealth' || data.action === 'set-session-cookies' || data.action === 'set-profile-readonly') && typeof data.profileId === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(data.profileId) &&
       typeof data.enabled === 'boolean' && keys.length === 3) {
     return { action: data.action, profileId: data.profileId, enabled: data.enabled };
   }

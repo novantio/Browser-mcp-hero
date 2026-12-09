@@ -7,6 +7,8 @@ export interface BrowserProfile {
   stealth?: boolean;
   /** Keep session cookies (30 days) across restarts. Absent = on for older profiles; new profiles start off. */
   persistSessionCookies?: boolean;
+  /** Read-only mode: blocks AI tasks from clicking, typing, drawing, or modifying data in this profile. */
+  readOnly?: boolean;
 }
 export interface SocialAccountInfo {
   platform: string;

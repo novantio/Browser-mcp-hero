@@ -57,23 +57,43 @@ Tidak ada jaminan bahwa semua fitur lanjutan di luar enam temuan audit sudah men
 
 Detail investigasi: komentar koreksi di PR #1 (novantio/Browser-mcp-hero).
 
-### Daftar request "masih berjalan" tidak pernah dibersihkan — dicatat 1 November 2026
+### Daftar request "masih berjalan" tidak pernah dibersihkan — dicatat 1 November 2026 (Selesai 8 November 2026)
 
-**Gejala:** setelah membuka detik.com lalu pindah ke `cctv.jogjaprov.go.id` di tab yang sama, `browser_get_network_activity` menampilkan `inflightCount: 501`. Daftarnya penuh request iklan detik (safeframe, doubleclick, adroll, `blob:https://news.detik.com/...`), padahal halaman detik sudah lama ditinggalkan.
+- [x] **Perbaikan di `src/main/data/network-intelligence.ts`:**
+  1. Setiap entri `pendingRequests` menyimpan `contentsId`, `frameId`, dan `loaderId`, serta otomatis dibersihkan saat navigasi dokumen utama baru (`did-start-navigation` / pergantian `loaderId`) dan saat `contents` `destroyed`.
+  2. URL `blob:`, `data:`, dan `devtools:` diabaikan dari perhitungan `inflightCount` dan `inflightRequests`.
+  3. Entri pending yang melebihi batas umur 60 detik (`MAX_PENDING_AGE_MS`) otomatis dipangkas agar tidak menggantung selamanya.
 
-**Lokasi:** `src/main/data/network-intelligence.ts`, map `pendingRequests`. Entri hanya dihapus saat `Network.loadingFinished` atau `Network.loadingFailed`. Penyebab yang mungkin (belum diverifikasi):
-- Request dari iframe lintas origin (OOPIF) atau yang dibatalkan saat navigasi tidak mengirim event penutup ke debugger tab.
-- Saat navigasi atau `contents` `destroyed`, entri milik tab itu tidak ikut dibuang.
-- Map tidak dipisah per tab, sehingga sisa request tab lain ikut terhitung.
+### Temuan evaluasi menggambar di AutoDraw & peningkatan AI Vision — dicatat 7 November 2026 (Selesai 8 November 2026)
 
-**Dampak (lebih dari sekadar angka salah):**
-- `waitForIdle` (`browser_wait` untuk network idle) memakai `getInflightCount()`. Setelah membuka situs berat iklan, tunggu idle bisa selalu berakhir `TIMEOUT`.
-- `network.inflightCount` di `browser_get_state` menyesatkan agent.
-- Map terus membesar selama sesi (kebocoran memori kecil).
+Berdasarkan uji coba menggambar objek orang di `https://www.autodraw.com/` menggunakan `browser_mouse_move` (`automation.mouseMove`) dan pengambilan screenshot:
 
-**Usulan perbaikan:**
-1. Simpan `tabId` dan `frameId`/`loaderId` di setiap entri pending. Buang entri lama saat tab bernavigasi ke dokumen baru (`Page.frameNavigated` di frame utama) dan saat `destroyed`.
-2. Abaikan URL `blob:` dan `data:` dalam hitungan inflight.
-3. Beri batas umur (misalnya entri lebih dari 60 detik dianggap gagal) supaya tidak menggantung selamanya.
-4. Hitung inflight per tab aktif, bukan global.
-5. Tes: buka halaman fixture dengan iframe dan request yang menggantung, navigasi ke halaman lain, lalu pastikan `inflightCount` kembali ke 0 dan `waitForIdle` berhasil.
+#### 1. Opsi capture screenshot langsung format Base64 / Data URL untuk AI Vision
+- [x] **Selesai (`src/main/browser-page.ts`, `src/shared/mcp-contracts.ts`, `src/mcp/index.ts`):**
+  1. `browser_screenshot` mendukung `returnFormat: 'image' | 'base64' | 'dataUrl'`. Pada `returnFormat: 'image'` (bawaan), gambar dikirim **hanya sekali** di blok `content: [{ type: 'image' }]` dan `structuredContent.result` hanya berisi metadata `{ mimeType, format, width, height }` tanpa duplikasi string `base64` atau `dataUrl` yang memboroskan token.
+  2. Mendukung `imageFormat: 'png' | 'jpeg' | 'webp'`, `quality` (`1–100`), dan `maxWidth` (downscale proporsional otomatis) agar payload gambar tetap ringkas untuk AI Vision.
+
+#### 2. Deteksi `<canvas>`, toolbar `div.tool`, dan saran `<img src>` di `browser_observe`
+- [x] **Selesai (`src/main/page-observer.ts`, `src/shared/mcp-schemas.ts`):**
+  1. Elemen `<canvas>` yang terlihat kini masuk ke kandidat `observePage` dengan `role: "canvas"` beserta `bounds: { x, y, width, height }` dan ringkasan dimensi `(width×height @ x,y)`.
+  2. Elemen kontrol kustom (`.tool`, `[class*="btn"]`, `[class*="button"]`, `[class*="swatch"]`, `[data-tool]`, `[data-action]`, serta `div, span, img, svg, li, i` dengan `cursor: pointer`) kini terdeteksi tanpa terbuang oleh elemen anak dekoratif (`img`/`svg`/`span`), lengkap dengan fallback ekstraksi nama ikon dari stem nama file `img[src]` (mis. `fill`, `bicycle`).
+
+#### 3. Dukungan *Multi-Stroke* (`strokes`) bebas garis liar dan interpolasi `steps` proporsional di `browser_mouse_move`
+- [x] **Selesai (`src/main/browser-manager.ts`, `src/shared/mcp-contracts.ts`, `src/shared/mcp-schemas.ts`):**
+  1. Parameter `strokes: Array<Array<{ x: number; y: number }>>` ditambahkan pada `browser_mouse_move` dengan pemisahan fase *pen-up* (`mouseReleased` + jeda sinkronisasi `requestAnimationFrame` + perpindahan `mouseMoved` dengan `buttons: 0`) antar goresan serta konfirmasi pengiriman CDP tunggal agar tidak terjadi garis liar antar goresan.
+  2. Nilai `steps` kini didistribusikan secara proporsional berdasarkan panjang piksel tiap segmen terhadap total panjang lintasan.
+
+#### 4. Indikator kursor virtual (`#__hero_virtual_cursor__`) pada screenshot
+- [x] **Selesai (`src/main/browser-page.ts`, `src/main/browser-manager.ts`):**
+  1. `#__hero_virtual_cursor__` disembunyikan sementara saat `captureScreenshot` dijalankan (kecuali diberi opsi `includeCursor: true`), serta dilengkapi *auto-fade* (`opacity` menjadi `0` setelah idle 1,2 detik).
+
+#### 5. *Dynamic Tool Reload* & Sinkronisasi Siap-Pakai pada `browser_restart_app` (`src/mcp/index.ts`)
+- [x] **Selesai (`src/mcp/index.ts`, `src/shared/mcp-contracts.ts`):**
+  1. Server MCP menyediakan `reloadContractTools()` yang membersihkan cache modul kontrak (`mcp-schemas`, `mcp-contracts`, `data-contracts`), mendaftarkan ulang definisi tool terbaru, menerapkan ulang preset aktif, dan memanggil `server.sendToolListChanged()`.
+  2. `browser_restart_app` (dengan `waitForReady: true` bawaan) kini melacak `pid`/`createdAt` proses lama dan menunggu hingga proses Electron baru naik serta merespons `ping`, lalu mengembalikan `{ restarting: true, ready: true, pid }`.
+
+#### 6. Deteksi & Pemulihan Jendela Terminimalkan (`0×0` Viewport), Klik Koordinat/`times`, dan Unwrap `Promise` pada `browser_evaluate`
+- [x] **Selesai (`src/main/browser-base.ts`, `src/main/mcp-bridge.ts`, `src/main/mcp-browser-actions.ts`, `src/main/browser-page.ts`, `src/main/browser-manager.ts`):**
+  1. Saat jendela diminimalkan, `layout()` menerapkan `Emulation.setDeviceMetricsOverride` agar `window.innerWidth`/`innerHeight` di dalam halaman tetap mempertahankan ukuran viewport normal (bukan `0×0`). `browser_start_task` dan `browser_navigate` menyertakan status `windowState`, `viewport`, peringatan (`warning`/`hint`), serta opsi `restoreWindow: true`.
+  2. `browser_click` mendukung koordinat langsung `x, y` (absolut maupun relatif terhadap `selector`/`elementId`) serta pengulangan `times`/`repeat` dan `delayMs`.
+  3. `browser_evaluate` menggunakan dua tahap CDP (`Runtime.evaluate` + `Runtime.callFunctionOn` dengan `awaitPromise: true`) sehingga ekspresi yang mengembalikan `Promise` atau async IIFE tanpa top-level `await` ditunggu hingga selesai (bukan lagi menghasilkan `{}`).

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  id, short, taskInput, task, socialAccount, profile, tab, ok, expectCondition, actionResult, observedElement, observeResult, consoleEntry, consoleLogsResult, networkActivityEntry, networkActivityResult, formField, formSubmitButton, inspectFormResult, fillFormResult, foundElement, findElementResult, getStateResult, healSelectorResult, detectChallengeResult, uploadFileResult, waitForDownloadResult, createCheckpointResult, rollbackCheckpointResult, actResult, profileLoginSummary, getProfileLoginsResult, cookieEntry, getCookiesResult, setCookieResult, getStorageResult, setStorageResult, dragAndDropResult, selected, engineState,
+  id, short, taskInput, task, socialAccount, profile, tab, ok, expectCondition, actionResult, observedElement, observeResult, consoleEntry, consoleLogsResult, networkActivityEntry, networkActivityResult, readNetworkRequestsResult, addInitScriptResult, listInitScriptsResult, removeInitScriptResult, saveBinaryResult, formField, formSubmitButton, inspectFormResult, fillFormResult, foundElement, findElementResult, getStateResult, healSelectorResult, detectChallengeResult, uploadFileResult, waitForDownloadResult, createCheckpointResult, rollbackCheckpointResult, actResult, profileLoginSummary, getProfileLoginsResult, cookieEntry, getCookiesResult, exportCookiesResult, setCookieResult, getStorageResult, setStorageResult, screenshotResult, dragAndDropResult, mouseMoveResult, drawPathResult, selected, engineState,
 } from './mcp-schemas';
 
 export interface ToolContract {
@@ -10,18 +10,39 @@ export interface ToolContract {
 const define = (name: string, method: string, description: string, shape: Record<string, z.ZodType>, output: z.ZodType): ToolContract =>
   ({ name, method, description, input: z.object(shape).strict(), output });
 
+const pt2d = z.object({ x: z.number(), y: z.number() }).strict();
+export const shapeSpec = z.object({
+  type: z.enum(['cubic', 'quadratic', 'line', 'circle', 'ellipse', 'rect', 'polygon']),
+  points: z.array(pt2d).max(500).optional(),
+  p0: pt2d.optional(),
+  p1: pt2d.optional(),
+  p2: pt2d.optional(),
+  p3: pt2d.optional(),
+  cx: z.number().optional(),
+  cy: z.number().optional(),
+  r: z.number().min(0.5).max(5000).optional(),
+  rx: z.number().min(0.5).max(5000).optional(),
+  ry: z.number().min(0.5).max(5000).optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().min(0.5).max(5000).optional(),
+  height: z.number().min(0.5).max(5000).optional(),
+  closed: z.boolean().optional(),
+}).strict();
+
 export const toolContracts: ToolContract[] = [
-  define('browser_get_engine_status', 'engine.status', 'Versi Electron/Chromium dan status pembaruan engine.', {}, engineState),
-  define('browser_check_engine_update', 'engine.check', 'Periksa dan siapkan rilis stabil resmi di latar belakang, tanpa menutup sesi aktif.', {}, engineState),
-  define('browser_list_profiles', 'profiles.list', 'Daftar profil persisten dan status login sosial media (TikTok, YouTube, Instagram, X, Facebook, dll.). PENTING: Periksa field "loggedInServices" sebelum memulai tugas browser untuk memilih profileId yang sudah login.', {}, z.array(profile)),
-  define('browser_get_profile_logins', 'profiles.getLogins', 'Daftar semua akun sosial media yang sedang login (TikTok, YouTube, Instagram, X/Twitter, Facebook, GitHub, dll.) di setiap profil browser beserta rekomendasi profileId yang harus digunakan.', { profileId: id.optional() }, getProfileLoginsResult),
-  define('browser_create_profile', 'profiles.create', 'Buat profil baru (kosong) tanpa menghapus profil atau login lama. Profil aktif manusia TIDAK diganti kecuali switchTo: true. Tidak memerlukan taskId.', { name: z.string().trim().min(1).max(40), switchTo: z.boolean().optional() }, z.object({ activeProfileId: id, profileId: id }).strict()),
-  define('browser_duplicate_profile', 'profiles.duplicate', 'Duplikat profil menjadi profil baru yang independen. copyLogin (default true) menyalin cookie sehingga login Google/situs lain ikut terbawa; localStorage tidak disalin. Logout di salah satu profil bisa ikut mengakhiri sesi di profil lain karena akunnya sama. name opsional (default "<nama> (salinan)").', { profileId: id, name: z.string().trim().min(1).max(40).optional(), copyLogin: z.boolean().optional(), switchTo: z.boolean().optional() }, z.object({ profileId: id, name: z.string(), copiedCookies: z.number().int() }).strict()),
-  define('browser_rename_profile', 'profiles.rename', 'Ganti nama profil.', { profileId: id, name: z.string().trim().min(1).max(40) }, z.object({ ok: z.literal(true), profileId: id, name: z.string() }).strict()),
-  define('browser_delete_profile', 'profiles.delete', 'Hapus profil beserta seluruh data situs dan loginnya (tidak bisa dibatalkan). Wajib confirm: true. Default, profil yang dipakai task, dan sumber login bersama tidak bisa dihapus. Pakai untuk membersihkan profil sementara buatan agent.', { profileId: id, confirm: z.literal(true) }, z.object({ ok: z.literal(true), profileId: id, activeProfileId: id }).strict()),
-  define('browser_switch_profile', 'profiles.switch', 'Aktifkan profil milik task. Mulai task terlebih dahulu.', { ...taskInput, profileId: id }, selected),
-  define('browser_unlock_profile', 'profiles.unlock', 'Buka paksa kunci profil yang menggantung (stale lock) jika task klien sebelumnya terputus atau crash.', { profileId: id }, z.object({ ok: z.literal(true), profileId: id }).strict()),
-  define('browser_start_task', 'tasks.create', 'Mulai task dan kunci sesi profil. Gunakan ID hasilnya pada setiap perintah browser. Bila profileId bukan profil yang sedang aktif, panggil browser_switch_profile { taskId, profileId } sebelum navigasi. PENTING: Jika ingin membuka platform tertentu (misal TikTok), periksa browser_list_profiles lalu gunakan profileId yang memiliki sesi login platform tersebut. Mendukung batas inaktivitas (ttlSeconds, default 600 detik; task yang dijeda karena inaktivitas otomatis lanjut pada perintah berikutnya), retensi sesi (retentionSeconds, default 1800 detik / 30 menit), deskripsi task opsional, dan opsi force unlock.', {
+  define('browser_get_engine_status', 'engine.status', 'Get Electron/Chromium versions and background engine update status.', {}, engineState),
+  define('browser_check_engine_update', 'engine.check', 'Check and stage official stable engine updates in the background without closing active sessions.', {}, engineState),
+  define('browser_list_profiles', 'profiles.list', 'List persistent browser profiles, read-only status, and logged-in social accounts (TikTok, YouTube, Instagram, X, Facebook, GitHub, etc.). Check "loggedInServices" before starting a task to select an authenticated profileId.', {}, z.array(profile)),
+  define('browser_get_profile_logins', 'profiles.getLogins', 'List all logged-in social accounts across browser profiles along with recommended profileId mappings per platform.', { profileId: id.optional() }, getProfileLoginsResult),
+  define('browser_create_profile', 'profiles.create', 'Create a new clean browser profile without modifying existing profiles or logins. Does not switch the human UI profile unless switchTo: true.', { name: z.string().trim().min(1).max(40), switchTo: z.boolean().optional() }, z.object({ activeProfileId: id, profileId: id }).strict()),
+  define('browser_duplicate_profile', 'profiles.duplicate', 'Duplicate an existing profile into an independent profile. copyLogin (default true) copies cookies so site logins carry over without mutating the original profile.', { profileId: id, name: z.string().trim().min(1).max(40).optional(), copyLogin: z.boolean().optional(), switchTo: z.boolean().optional() }, z.object({ profileId: id, name: z.string(), copiedCookies: z.number().int() }).strict()),
+  define('browser_rename_profile', 'profiles.rename', 'Rename a browser profile.', { profileId: id, name: z.string().trim().min(1).max(40) }, z.object({ ok: z.literal(true), profileId: id, name: z.string() }).strict()),
+  define('browser_delete_profile', 'profiles.delete', 'Permanently delete a browser profile and all its site data/logins. Requires confirm: true. Cannot delete Default, locked, or shared-session owner profiles.', { profileId: id, confirm: z.literal(true) }, z.object({ ok: z.literal(true), profileId: id, activeProfileId: id }).strict()),
+  define('browser_set_profile_mode', 'profiles.setReadOnly', 'Set or clear read-only mode on a browser profile. When readOnly is true, AI tasks can navigate, observe, read text, and take screenshots, but cannot click, type, draw, evaluate scripts, or modify cookies/storage.', { profileId: id, readOnly: z.boolean() }, z.object({ ok: z.literal(true), profileId: id, readOnly: z.boolean() }).strict()),
+  define('browser_switch_profile', 'profiles.switch', 'Activate the task profile in the browser window. Call browser_start_task first.', { ...taskInput, profileId: id }, selected),
+  define('browser_unlock_profile', 'profiles.unlock', 'Force-unlock a stale profile lock left behind by a disconnected or crashed client task.', { profileId: id }, z.object({ ok: z.literal(true), profileId: id }).strict()),
+  define('browser_start_task', 'tasks.create', 'Start an automation task and lock the target profile session. Pass the returned taskId to all subsequent browser commands. If profileId differs from the active window profile, pass background: true to run live JavaScript, navigation, network capture, screenshots, and interaction in hidden background tabs WITHOUT switching the user\'s visible Hero window (recommended for isolated profiles). Alternatively, browser_read_text({ taskId, url, source: "fetch" }), browser_get_cookies, browser_export_cookies, and browser_save_binary({ url }) work directly in the background without switching profiles. If you do pass activateProfile: true or call browser_switch_profile, pass restoreProfileOnComplete: true to automatically switch the window back to the previous profile when the task completes or is cancelled. Set readOnly: true to prevent clicks, typing, drawing, or state mutations. Do NOT pass restoreWindow: true unless the user explicitly asks to see the window. confirm() dialogs are dismissed (Cancel) by default; pass dialogPolicy: "accept" to press OK instead (ignored when readOnly).', {
     profileId: id.optional(),
     taskId: id.optional(),
     task: z.string().max(2000).optional(),
@@ -30,35 +51,86 @@ export const toolContracts: ToolContract[] = [
     ttlSeconds: z.number().int().min(1).max(86400).optional(),
     retentionSeconds: z.number().int().min(10).max(604800).optional(),
     force: z.boolean().optional(),
+    restoreWindow: z.boolean().optional(),
+    readOnly: z.boolean().optional(),
+    background: z.boolean().optional(),
+    restoreProfileOnComplete: z.boolean().optional(),
+    dialogPolicy: z.enum(['accept', 'dismiss']).optional(),
+    activateProfile: z.boolean().optional(),
   }, task),
 
-  define('browser_restart_app', 'app.restart', 'Restart aplikasi Hero Browser (build ulang lalu buka kembali) bila browser macet total atau setelah pembaruan kode. Sesi login dan profil tetap tersimpan; task berjalan berakhir sehingga mulai task baru setelahnya. Tidak memerlukan taskId.', {}, z.object({ ok: z.literal(true), restarting: z.literal(true), message: z.string() }).strict()),
-  define('browser_list_tasks', 'tasks.list', 'Daftar tugas dan statusnya.', {}, z.array(task)),
-  define('browser_get_task_status', 'tasks.get', 'Baca status task.', taskInput, task),
-  define('browser_pause_task', 'tasks.pause', 'Jeda task dan hentikan penantian yang sedang berjalan.', taskInput, task),
-  define('browser_resume_task', 'tasks.resumeIntervention', 'Lanjutkan task. Untuk intervensi manusia, sertakan resumeToken dari permintaan intervensi. Hasil berisi page { url, title, challenge? }: manusia bisa saja pindah halaman selama memegang kendali, jadi periksa url sebelum melanjutkan dan buka ulang halaman bila perlu.', { ...taskInput, resumeToken: id.optional() },
+  define('browser_restart_app', 'app.restart', 'Rebuild and relaunch Hero Browser when the browser is completely stuck or after code updates. By default (waitForReady: true) waits until the new instance is ready to accept commands. Preserves profiles and logins; start a new task afterwards.', {
+    waitForReady: z.boolean().optional(),
+  }, z.object({ ok: z.literal(true), restarting: z.boolean(), ready: z.boolean().optional(), pid: z.number().int().optional(), message: z.string() }).strict()),
+  define('browser_list_tasks', 'tasks.list', 'List all tasks, their status, readOnly mode, and recent action logs.', {}, z.array(task)),
+  define('browser_get_task_status', 'tasks.get', 'Get task status, readOnly state, and per-task action log (recentActions).', taskInput, task),
+  define('browser_pause_task', 'tasks.pause', 'Pause a running task and abort any in-flight wait.', taskInput, task),
+  define('browser_resume_task', 'tasks.resumeIntervention', 'Resume a paused or human-intervention task. Include resumeToken when resuming from human intervention. Returns current page { url, title, challenge? }.', { ...taskInput, resumeToken: id.optional() },
     z.object({ ...task.shape, page: z.object({ url: z.string(), title: z.string(), challenge: z.string().optional() }).strict().optional() }).strict()),
-  define('browser_complete_task', 'tasks.complete', 'Akhiri task dan lepaskan kunci sesi.', taskInput, task),
-  define('browser_cancel_task', 'tasks.cancel', 'Batalkan task dan penantian yang berjalan, lalu lepaskan sesi.', taskInput, task),
-  define('browser_request_human_intervention', 'tasks.requestIntervention', 'Jeda task dan kembalikan human_required segera. Pengguna menyelesaikan tindakan di browser lalu melanjutkan.', {
+  define('browser_complete_task', 'tasks.complete', 'Complete a task and release its profile lock.', taskInput, task),
+  define('browser_cancel_task', 'tasks.cancel', 'Cancel a task, abort any in-flight operation, and release its profile lock.', taskInput, task),
+  define('browser_request_human_intervention', 'tasks.requestIntervention', 'Pause the task and request human intervention in the Hero Browser UI (e.g. for CAPTCHA or 2FA). Returns human_required with resumeToken. Pass waitSeconds (max 55) to hold the call until the person is done: it then returns status "resumed" with the current page (carry on with the same taskId), or "ended" if the task failed or was cancelled, or human_required with stillWaiting: true if the wait ran out (call again to keep waiting).', {
     ...taskInput, reason: z.string().min(1).max(200), message: short, timeoutMs: z.number().int().min(5000).max(1800000).optional(),
-  }, z.object({ status: z.literal('human_required'), taskId: id, reason: z.string(), message: z.string(), resumeToken: id }).strict()),
-  define('browser_list_tabs', 'tabs.list', 'Daftar tab pada profil task yang aktif.', taskInput, z.array(tab)),
-  define('browser_new_tab', 'tabs.new', 'Buka tab pada profil task.', { ...taskInput, url: short.optional() }, z.array(tab)),
-  define('browser_close_tab', 'tabs.close', 'Tutup tab tertentu pada profil task.', { ...taskInput, tabId: id }, z.array(tab)),
-  define('browser_switch_tab', 'tabs.switch', 'Aktifkan tab pada profil task.', { ...taskInput, tabId: id }, z.array(tab)),
-  define('browser_navigate', 'tabs.navigate', 'Navigasi tab aktif milik task. Bila status "certificate_warning", sertifikat TLS host tidak valid dan persetujuan manusia diperlukan di UI Hero Browser (mirip "Proceed" di Chrome).', { ...taskInput, url: short, expect: expectCondition.optional() }, z.object({ url: z.string(), status: z.enum(['verified', 'unverified', 'certificate_warning']).optional(), certificateWarning: z.object({ host: z.string() }).optional(), hint: z.string().optional() }).strict()),
-  define('browser_reload', 'tabs.reload', 'Muat ulang tab aktif. hard: abaikan cache. force: pulihkan tab yang macet/crash (JavaScript berat, PAGE_UNRESPONSIVE) dengan mematikan renderer lalu memuat ulang URL.', {
-    ...taskInput, hard: z.boolean().optional(), force: z.boolean().optional(),
-  }, z.object({ ok: z.literal(true), url: z.string(), recovered: z.boolean() }).strict()),
-  ...['back', 'forward'].map(action => define('browser_' + action, 'tabs.' + action, 'Navigasi tab aktif milik task: ' + action, taskInput, ok)),
-  define('browser_observe', 'automation.observe', 'Ambil snapshot semantik elemen interaktif bernomor [1], [2] untuk diklik/diisi. Elemen kembar diberi konteks "(dekat: ...)". format: "text" (default, hemat token), "json" (array elements), "both". Untuk MEMBACA isi halaman gunakan browser_read_text.', {
-    ...taskInput, maxLength: z.number().int().min(100).max(100000).optional(), format: z.enum(['text', 'json', 'both']).optional(),
+    waitSeconds: z.number().int().min(1).max(55).optional(),
+  }, z.union([
+    z.object({ status: z.literal('human_required'), taskId: id, reason: z.string(), message: z.string(), resumeToken: id, stillWaiting: z.boolean().optional() }).strict(),
+    z.object({
+      status: z.enum(['resumed', 'ended']), taskId: id, taskStatus: z.string(), error: z.string().optional(),
+      page: z.object({ url: z.string(), title: z.string(), challenge: z.string().optional() }).strict().optional(),
+    }).strict(),
+  ])),
+  define('browser_list_tabs', 'tabs.list', 'List open tabs in the active task profile.', taskInput, z.array(tab)),
+  define('browser_new_tab', 'tabs.new', 'Open a new tab in the active task profile.', { ...taskInput, url: short.optional() }, z.array(tab)),
+  define('browser_close_tab', 'tabs.close', 'Close a tab by tabId in the active task profile.', { ...taskInput, tabId: id }, z.array(tab)),
+  define('browser_switch_tab', 'tabs.switch', 'Switch active tab by tabId in the active task profile.', { ...taskInput, tabId: id }, z.array(tab)),
+  define('browser_navigate', 'tabs.navigate', 'Navigate the active tab to a URL. Set waitForStable: true to wait for smooth scrolling, animations, and layout shifts to finish after load. Leave restoreWindow unset unless the user explicitly asks to bring the window up (viewport and screenshots stay active while minimized/unfocused).', {
+    ...taskInput, url: short, expect: expectCondition.optional(), restoreWindow: z.boolean().optional(), waitForStable: z.boolean().optional(),
+  }, z.object({
+    url: z.string(),
+    status: z.enum(['verified', 'unverified', 'certificate_warning']).optional(),
+    certificateWarning: z.object({ host: z.string() }).optional(),
+    windowState: z.enum(['normal', 'minimized', 'hidden']).optional(),
+    viewport: z.object({ width: z.number(), height: z.number() }).strict().optional(),
+    layoutStable: z.boolean().optional(),
+    hint: z.string().optional(),
+  }).strict()),
+  define('browser_reload', 'tabs.reload', 'Reload the active tab. hard: ignore cache. force: recover a hung/crashed renderer (PAGE_UNRESPONSIVE) by terminating the renderer process and reloading. clearStorage: clear site localStorage/sessionStorage/IndexedDB before reloading (prevents corrupted autosaves from re-hanging the page while keeping login cookies). saveSnapshot (default true on force/clearStorage): save a recovery screenshot to disk before reloading so work is not lost.', {
+    ...taskInput, hard: z.boolean().optional(), force: z.boolean().optional(), clearStorage: z.boolean().optional(), saveSnapshot: z.boolean().optional(),
+  }, z.object({
+    ok: z.literal(true),
+    url: z.string(),
+    recovered: z.boolean(),
+    storageCleared: z.boolean().optional(),
+    snapshot: z.object({
+      saved: z.boolean(),
+      screenshotPath: z.string().optional(),
+      url: z.string(),
+      timestamp: z.number(),
+    }).strict().optional(),
+  }).strict()),
+  ...['back', 'forward'].map(action => define('browser_' + action, 'tabs.' + action, 'Navigate tab history: ' + action, taskInput, ok)),
+  define('browser_observe', 'automation.observe', 'Capture a fresh semantic snapshot of interactive elements numbered [1], [2] with up-to-date CSS viewport bounds and detected modal/popup overlays (with close buttons). Supports filtering by region ({x,y,width,height}), nearElementId/nearSelector (with radius), roles, tags, query text, and maxElements to save tokens. For reading article/page text, use browser_read_text.', {
+    ...taskInput,
+    maxLength: z.number().int().min(100).max(100000).optional(),
+    format: z.enum(['text', 'json', 'both']).optional(),
+    region: z.object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number().min(1),
+      height: z.number().min(1),
+    }).strict().optional(),
+    nearElementId: z.number().int().min(1).optional(),
+    nearSelector: short.optional(),
+    radius: z.number().min(0).max(5000).optional(),
+    roles: z.array(z.string().min(1).max(50)).max(20).optional(),
+    tags: z.array(z.string().min(1).max(50)).max(20).optional(),
+    query: z.string().max(200).optional(),
+    maxElements: z.number().int().min(1).max(500).optional(),
   }, observeResult),
-  define('browser_set_media_mode', 'browser.setMediaMode', 'Mode media: "no-video" memuat gambar (avatar, thumbnail, foto postingan) tetapi TANPA video dan audio; "lite" memuat halaman TANPA gambar, video, dan audio (font dan teks tetap dimuat). Di kedua mode JavaScript tetap jalan sehingga komentar TikTok/YouTube, thread, dan hasil pencarian tetap muncul (lebih cepat dan hemat kuota). "full" mengembalikan media. Berlaku untuk semua tab/profil dan diingat; tab aktif dimuat ulang (reload: false untuk tidak). Untuk mencari informasi di situs berat-JavaScript: set lite, browser_navigate, lalu browser_read_text { source: "live" }.', {
+  define('browser_set_media_mode', 'browser.setMediaMode', 'Set media loading mode: "no-video" loads images but blocks video/audio; "lite" blocks images, video, and audio while keeping fonts, text, and JavaScript active; "full" restores all media.', {
     ...taskInput, mode: z.enum(['full', 'no-video', 'lite']), reload: z.boolean().optional(),
   }, z.object({ mode: z.enum(['full', 'no-video', 'lite']), blockedRequests: z.number().int(), reloaded: z.boolean() }).strict()),
-  define('browser_read_text', 'automation.readText', 'Baca halaman sebagai markdown ringkas ala lynx: judul, paragraf, daftar, tabel, dan tautan bernomor [teks][n] dengan daftar URL di akhir. Paling hemat token untuk mencari informasi. source "fetch" mengunduh HTML dengan cookie profil TANPA menjalankan JavaScript (aman untuk halaman berat/hang); "live" membaca DOM tab saat ini (untuk SPA); "auto" (default) = live untuk tab aktif bila url kosong, fetch bila url diisi, dan otomatis fallback ke fetch bila halaman tidak merespons. url opsional; tidak mengubah tab.', {
+  define('browser_read_text', 'automation.readText', 'Read page content as compact lynx-style Markdown (headings, paragraphs, lists, tables, numbered links). Most token-efficient way to read articles, docs, repos, or search results. source "fetch" with an explicit url downloads HTML using the task profile cookies without running JS and works on any profile in the background without switching the active browser window; "live" reads the live DOM of the active tab; "auto" (default) uses live DOM when active or falls back to fetch.', {
     ...taskInput,
     url: short.optional(),
     source: z.enum(['auto', 'fetch', 'live']).optional(),
@@ -69,41 +141,52 @@ export const toolContracts: ToolContract[] = [
     url: z.string(), title: z.string(), status: z.number().int().optional(), source: z.enum(['fetch', 'live']),
     markdown: z.string(), links: z.number().int(), truncated: z.boolean(), hint: z.string().optional(), challenge: z.string().optional(),
   }).strict()),
-  define('browser_click', 'automation.click', 'Klik berdasarkan elementId, selector, atau teks. Berikan tepat satu target.', {
-    ...taskInput, elementId: z.number().int().min(1).optional(), selector: short.optional(), text: short.optional(), expect: expectCondition.optional(),
+  define('browser_click', 'automation.click', 'Click an element by elementId, selector, text, or coordinates (x, y). When elementId or selector is combined with (x, y), coordinates are relative to the element top-left by default (relative: true). Set waitForStable: true to wait for smooth scroll, animations, and layout changes to settle after clicking. Returns rich feedback: urlChanged, hitTarget (actual element hit and matchedTarget), domChanges, dialog, and any newly opened overlays with close buttons.', {
+    ...taskInput,
+    elementId: z.number().int().min(1).optional(),
+    selector: short.optional(),
+    text: short.optional(),
+    x: z.number().optional(),
+    y: z.number().optional(),
+    relative: z.boolean().optional(),
+    waitForStable: z.boolean().optional(),
+    times: z.number().int().min(1).max(50).optional(),
+    repeat: z.number().int().min(1).max(50).optional(),
+    delayMs: z.number().int().min(0).max(5000).optional(),
+    expect: expectCondition.optional(),
   }, actionResult),
-  define('browser_type', 'automation.type', 'Ketik pada input berdasarkan elementId atau selector. Isi ketikan tidak dicatat dalam log.', {
+  define('browser_type', 'automation.type', 'Type text into an input or textarea by elementId or selector. Typed values are redacted from logs.', {
     ...taskInput, elementId: z.number().int().min(1).optional(), selector: short.optional(), text: z.string().max(20000), clear: z.boolean().optional(), pressEnter: z.boolean().optional(), expect: expectCondition.optional(),
   }, actionResult),
-  define('browser_select_option', 'automation.selectOption', 'Pilih opsi dropdown select berdasarkan value, text, atau index.', {
+  define('browser_select_option', 'automation.selectOption', 'Select an option in a <select> dropdown by value, text, or index.', {
     ...taskInput, elementId: z.number().int().min(1).optional(), selector: short.optional(), value: z.string().max(500).optional(), text: z.string().max(500).optional(), index: z.number().int().min(0).max(10000).optional(), expect: expectCondition.optional(),
   }, actionResult),
-  define('browser_check', 'automation.check', 'Centang atau hapus centang pada checkbox atau radio button.', {
+  define('browser_check', 'automation.check', 'Check or uncheck a checkbox or radio button.', {
     ...taskInput, elementId: z.number().int().min(1).optional(), selector: short.optional(), checked: z.boolean().default(true), expect: expectCondition.optional(),
   }, actionResult),
-  define('browser_hover', 'automation.hover', 'Arahkan kursor mouse ke elemen untuk memicu hover state.', {
+  define('browser_hover', 'automation.hover', 'Hover the mouse over an element to trigger hover state.', {
     ...taskInput, elementId: z.number().int().min(1).optional(), selector: short.optional(), text: short.optional(),
   }, ok),
-  define('browser_inspect_form', 'automation.inspectForm', 'Inspeksi form dan ekstrak daftar fields, tipe input, opsi select, dan tombol submit.', {
+  define('browser_inspect_form', 'automation.inspectForm', 'Inspect forms on the page and extract fields, input types, select options, and submit buttons.', {
     ...taskInput, formSelector: short.optional(), formElementId: z.number().int().min(1).optional(),
   }, inspectFormResult),
-  define('browser_fill_form', 'automation.fillForm', 'Isi multi-field form (input, textarea, select, checkbox, radio) secara simultan dengan resolusi cerdas.', {
+  define('browser_fill_form', 'automation.fillForm', 'Fill multiple form fields (input, textarea, select, checkbox, radio) in one call with smart field matching.', {
     ...taskInput, formSelector: short.optional(), formElementId: z.number().int().min(1).optional(),
     fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
     submit: z.boolean().optional(), validate: z.boolean().optional(),
   }, fillFormResult),
-  define('browser_find_element', 'automation.findElement', 'Cari elemen interaktif berdasarkan deskripsi semantik/intensi dan dapatkan elementId serta bounding box.', {
+  define('browser_find_element', 'automation.findElement', 'Find interactive elements by semantic description or intent and return their elementId and bounding box.', {
     ...taskInput, query: short, role: z.string().max(50).optional(), tag: z.string().max(50).optional(), maxResults: z.number().int().min(1).max(20).optional(),
   }, findElementResult),
-  define('browser_get_state', 'automation.getState', 'Ambil ringkasan status terpadu browser (tab aktif, fokus keyboard, status jaringan, log konsol).', taskInput, getStateResult),
-  define('browser_press_key', 'automation.pressKey', 'Tekan tombol navigasi keyboard.', { ...taskInput, key: z.enum(['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'Space']) }, ok),
-  define('browser_get_dom', 'automation.getDOM', 'Baca halaman tersaring; nilai formulir, elemen tersembunyi dan script tidak dikirim.', {
+  define('browser_get_state', 'automation.getState', 'Get unified browser state summary (active tab, focused element, inflight network count, console error/warn counts).', taskInput, getStateResult),
+  define('browser_press_key', 'automation.pressKey', 'Press a keyboard navigation or action key.', { ...taskInput, key: z.enum(['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'Space']) }, ok),
+  define('browser_get_dom', 'automation.getDOM', 'Read sanitized DOM structure ("outline", "text", or "html"); hidden elements, scripts, and sensitive field values are stripped.', {
     ...taskInput, format: z.enum(['outline', 'text', 'html']).optional(), maxLength: z.number().int().min(1).max(100000).optional(),
   }, z.string().max(100000)),
-  define('browser_extract', 'automation.extract', 'Ekstrak elemen berulang sebagai JSON tersaring.', {
+  define('browser_extract', 'automation.extract', 'Extract repeating elements matching a CSS selector as sanitized JSON.', {
     ...taskInput, selector: short, maxItems: z.number().int().min(1).max(200).optional(),
   }, z.array(z.object({ tag: z.string(), text: z.string().max(1000), attributes: z.record(z.string(), z.string()) }).strict()).max(200)),
-  define('browser_screenshot', 'automation.screenshot', 'Tangkapan layar tab milik task. Mendukung crop berdasarkan elementId, selector, atau region.', {
+  define('browser_screenshot', 'automation.screenshot', 'Capture an in-memory screenshot normalized 1:1 to CSS viewport coordinates (no temporary disk files created). Supports element/region cropping, resizing (maxWidth or scale), coordinate grid overlay (grid: true, gridSize), and before/after visual comparison (compareWithPrevious: true returns diff { changedPercent, changedPixels, boundingBox, summary }).', {
     ...taskInput,
     elementId: z.number().int().min(1).optional(),
     selector: short.optional(),
@@ -113,57 +196,110 @@ export const toolContracts: ToolContract[] = [
       width: z.number().int().min(1).max(10000),
       height: z.number().int().min(1).max(10000),
     }).strict().optional(),
-  }, z.string()),
-  define('browser_get_console_logs', 'automation.getConsoleLogs', 'Ambil log konsol browser (log, warn, error) dari tab task untuk mendiagnosis kegagalan halaman.', {
+    returnFormat: z.enum(['image', 'base64', 'dataUrl']).optional(),
+    imageFormat: z.enum(['png', 'jpeg', 'webp']).optional(),
+    quality: z.number().int().min(1).max(100).optional(),
+    maxWidth: z.number().int().min(16).max(10000).optional(),
+    scale: z.number().min(0.1).max(2).optional(),
+    includeCursor: z.boolean().optional(),
+    grid: z.boolean().optional(),
+    gridSize: z.number().int().min(20).max(500).optional(),
+    compareWithPrevious: z.boolean().optional(),
+  }, screenshotResult),
+  define('browser_get_console_logs', 'automation.getConsoleLogs', 'Get browser console logs (info, warn, error, debug) from the active tab.', {
     ...taskInput, level: z.enum(['info', 'warn', 'error', 'debug', 'all']).optional(), limit: z.number().int().min(1).max(200).optional(), clear: z.boolean().optional(),
   }, consoleLogsResult),
-  define('browser_get_network_activity', 'automation.getNetworkActivity', 'Ambil ringkasan aktivitas jaringan (inflight requests, request gagal 4xx/5xx, dan request terbaru) dari tab task.', {
+  define('browser_get_network_activity', 'automation.getNetworkActivity', 'Get network activity summary (inflight requests, failed 4xx/5xx requests, and recent requests) from the active tab.', {
     ...taskInput, filter: z.string().max(200).optional(), onlyFailed: z.boolean().optional(), limit: z.number().int().min(1).max(200).optional(),
   }, networkActivityResult),
-  define('browser_wait', 'automation.waitFor', 'Tunggu durasi, selector, teks, network idle, atau fungsi evaluasi; tepat satu kondisi utama.', {
+  define('browser_read_network_requests', 'automation.readNetworkRequests', 'Read captured HTTP network requests and responses (full URLs, status, MIME type, resourceType, optional request/response headers, postData, and response body). Supports substring or regex urlPattern, method, resourceType, status range, and clear.', {
+    ...taskInput,
+    urlPattern: z.string().max(500).optional(),
+    method: z.string().max(20).optional(),
+    resourceType: z.string().max(40).optional(),
+    statusMin: z.number().int().min(0).max(599).optional(),
+    statusMax: z.number().int().min(0).max(599).optional(),
+    onlyFailed: z.boolean().optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+    includeHeaders: z.boolean().optional(),
+    includeBody: z.boolean().optional(),
+    maxBodyLength: z.number().int().min(100).max(50000).optional(),
+    redactUrls: z.boolean().optional(),
+    activeTabOnly: z.boolean().optional(),
+    clear: z.boolean().optional(),
+  }, readNetworkRequestsResult),
+  define('browser_add_init_script', 'automation.addInitScript', 'Register a JavaScript init script that executes automatically BEFORE any page script runs on every new document navigation or reload in this profile (via CDP Page.addScriptToEvaluateOnNewDocument). Ideal for hooking APIs before the page initializes. Optionally scope by urlPattern or run immediately on the current page.', {
+    ...taskInput,
+    script: z.string().min(1).max(100000),
+    name: z.string().trim().min(1).max(100).optional(),
+    urlPattern: z.string().max(500).optional(),
+    runOnCurrentPage: z.boolean().optional(),
+  }, addInitScriptResult),
+  define('browser_list_init_scripts', 'automation.listInitScripts', 'List active pre-load init scripts registered for the task profile.', taskInput, listInitScriptsResult),
+  define('browser_remove_init_script', 'automation.removeInitScript', 'Remove a pre-load init script by scriptId, or pass clearAll: true to remove all init scripts for the task profile.', {
+    ...taskInput,
+    scriptId: z.string().min(1).max(128).optional(),
+    clearAll: z.boolean().optional(),
+  }, removeInitScriptResult),
+  define('browser_save_binary', 'automation.saveBinary', 'Stream binary data directly to disk without JSON serialization (supports large 100MB+ files). Provide exactly one source: url (http/https fetched with the task profile cookies & headers, or blob:/data:), expression (JS expression returning a Blob, ArrayBuffer, TypedArray, Response, HTMLCanvasElement, or blob:/data: URL streamed in chunks from the page), or requestId (response body from browser_read_network_requests).', {
+    ...taskInput,
+    url: z.string().min(1).max(4000).optional(),
+    expression: z.string().min(1).max(100000).optional(),
+    requestId: z.string().min(1).max(200).optional(),
+    filePath: z.string().min(1).max(1000).optional(),
+    fileName: z.string().min(1).max(255).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
+    overwrite: z.boolean().optional(),
+    timeoutMs: z.number().int().min(1000).max(300000).optional(),
+  }, saveBinaryResult),
+  define('browser_wait', 'automation.waitFor', 'Wait for one or more conditions: duration (ms), element selector (visible/hidden/attached/detached), text, networkIdle, layoutStable/scrollStable (waits for smooth scrolling, CSS animations, and layout shifts to stop), or JS expression. Conditions can be combined (e.g. selector + layoutStable: true, or networkIdle + layoutStable: true).', {
     ...taskInput, ms: z.number().int().min(1).max(60000).optional(), selector: short.optional(), text: short.optional(),
     state: z.enum(['visible', 'hidden', 'attached', 'detached']).optional(),
     networkIdle: z.boolean().optional(),
+    layoutStable: z.boolean().optional(),
+    scrollStable: z.boolean().optional(),
     expression: z.string().min(1).max(2000).optional(),
     timeoutMs: z.number().int().min(500).max(60000).optional(),
   }, z.boolean()),
-  define('browser_extract_list', 'automation.extractList', 'Ambil item berulang (komentar, hasil pencarian, postingan, balasan) sebagai data terstruktur: setiap item berisi lines (baris teks, mis. [nama, isi komentar, tanggal, "Reply", jumlah like]) dan links. Berikan text/elementId/selector dari elemen di dalam daftar atau panelnya (mis. text "466 comments") supaya daftar yang tepat dipilih; tanpa target, daftar terbesar di halaman yang dipakai. Gabungkan dengan browser_scroll untuk memuat item berikutnya.', {
+  define('browser_extract_list', 'automation.extractList', 'Extract repeating list items (comments, search results, posts, replies) as structured lines and links. Pass elementId/selector/text inside the target list or panel, or omit to use the largest list on the page.', {
     ...taskInput, elementId: z.number().int().min(1).optional(), selector: short.optional(), text: z.string().min(1).max(200).optional(),
     maxItems: z.number().int().min(1).max(200).optional(),
   }, z.object({
     url: z.string(), container: z.enum(['page', 'panel']), total: z.number().int(),
     items: z.array(z.object({ lines: z.array(z.string()), links: z.array(z.string()) }).strict()),
   }).strict()),
-  define('browser_scroll', 'automation.scroll', 'Gulir halaman, atau panel yang punya scroll sendiri (komentar TikTok/YouTube, daftar chat, sidebar): berikan elementId, selector, atau text dari elemen apa pun DI DALAM panel itu (mis. text "466 comments") dan Hero menggulir kontainer scroll terdekat. Hasil before/after/max menunjukkan posisi; atEnd: true berarti sudah di dasar (tunggu sebentar lalu scroll lagi bila situs memuat konten baru). amount default 600 px.', {
+  define('browser_scroll', 'automation.scroll', 'Scroll the page or a scrollable panel/container around elementId/selector/text. Returns before/after/max scroll position and atStart/atEnd flags.', {
     ...taskInput, direction: z.enum(['up', 'down', 'top', 'bottom']).optional(), amount: z.number().int().min(1).max(20000).optional(),
     elementId: z.number().int().min(1).optional(), selector: short.optional(), text: z.string().min(1).max(200).optional(),
   }, z.object({
     ok: z.literal(true), url: z.string(), target: z.enum(['page', 'element']), before: z.number(), after: z.number(), max: z.number(), atStart: z.boolean(), atEnd: z.boolean(),
   }).strict()),
-  define('browser_evaluate', 'automation.evaluate', 'Jalankan ekspresi JavaScript aman pada halaman aktif tab task.', {
-    ...taskInput, script: z.string().min(1).max(20000),
+  define('browser_evaluate', 'automation.evaluate', 'Evaluate a JavaScript expression or async script in the task tab. Awaits returned Promises and supports configurable timeoutMs (default 30000ms, max 300000ms).', {
+    ...taskInput,
+    script: z.string().min(1).max(100000),
+    timeoutMs: z.number().int().min(500).max(300000).optional(),
   }, z.unknown()),
-  define('browser_set_visibility', 'browser.setVisibility', 'Tampilkan atau sembunyikan jendela browser (mode headless/background).', {
+  define('browser_set_visibility', 'browser.setVisibility', 'Show (without stealing focus) or hide the Hero Browser window. Automation and screenshots work even while hidden or minimized; only call this when the user asks to show or hide the window.', {
     ...taskInput, visible: z.boolean(),
   }, ok),
-  define('browser_heal_selector', 'automation.healSelector', 'Analisis dan perbaiki CSS selector yang rusak menggunakan kesamaan semantik dan teks.', {
+  define('browser_heal_selector', 'automation.healSelector', 'Heal a broken CSS selector using semantic, ARIA, and text similarity.', {
     ...taskInput, selector: short, previousTag: z.string().max(30).optional(), contextSnippet: z.string().max(200).optional(),
   }, healSelectorResult),
-  define('browser_detect_challenge', 'automation.detectChallenge', 'Deteksi apakah halaman terhadang tantangan keamanan bot (TikTok SecSDK/CAPTCHA, Cloudflare Turnstile, reCAPTCHA, hCaptcha, Arkose, Geetest, DataDome). Opsi autoIntervene otomatis membuat tiket intervensi manusia jika terdeteksi.', { ...taskInput, autoIntervene: z.boolean().optional() }, detectChallengeResult),
+  define('browser_detect_challenge', 'automation.detectChallenge', 'Detect bot security challenges (Cloudflare Turnstile, TikTok CAPTCHA, reCAPTCHA, hCaptcha, Arkose, Geetest, DataDome). Set autoIntervene: true to automatically pause and request human intervention.', { ...taskInput, autoIntervene: z.boolean().optional() }, detectChallengeResult),
 
-  define('browser_upload_file', 'automation.uploadFile', 'Unggah file lokal ke elemen input[type=file] menggunakan protokol native CDP.', {
+  define('browser_upload_file', 'automation.uploadFile', 'Upload local files to an input[type=file] element via native CDP.', {
     ...taskInput, elementId: z.number().int().min(1).optional(), selector: short.optional(), filePaths: z.array(z.string().min(1)).min(1),
   }, uploadFileResult),
-  define('browser_wait_for_download', 'automation.waitForDownload', 'Tunggu hingga unduhan file selesai pada sesi browser dan dapatkan path lokalnya.', {
+  define('browser_wait_for_download', 'automation.waitForDownload', 'Wait for a file download to complete in the browser session and return its local path.', {
     ...taskInput, timeoutMs: z.number().int().min(1000).max(120000).optional(), fileNamePattern: z.string().max(200).optional(),
   }, waitForDownloadResult),
-  define('browser_create_checkpoint', 'automation.createCheckpoint', 'Simpan snapshot kondisi isian formulir dan URL halaman aktif untuk rollback.', {
+  define('browser_create_checkpoint', 'automation.createCheckpoint', 'Save a snapshot of current form field values and URL for rollback.', {
     ...taskInput, name: z.string().max(100).optional(),
   }, createCheckpointResult),
-  define('browser_rollback_checkpoint', 'automation.rollbackCheckpoint', 'Kembalikan kondisi isian formulir dari checkpoint yang telah disimpan.', {
+  define('browser_rollback_checkpoint', 'automation.rollbackCheckpoint', 'Restore form field values from a previously saved checkpoint.', {
     ...taskInput, name: z.string().max(100),
   }, rollbackCheckpointResult),
-  define('browser_act', 'automation.act', 'Eksekusi aksi tingkat tinggi (klik, ketik, pilih, centang) dengan auto-healing dan verifikasi hasil dalam 1 siklus. target: elementId (mis. "12"), selector CSS, atau deskripsi ("tombol Tambah untuk Teh Tubruk"; teks sekitar elemen ikut dinilai). Bila beberapa elemen sama cocok, aksi TIDAK dijalankan dan error ELEMENT_AMBIGUOUS mencantumkan kandidat; ulangi dengan elementId.', {
+  define('browser_act', 'automation.act', 'Execute a high-level action (click, type, select, check, submit, hover) with automatic target resolution, selector healing, and state change feedback (urlChanged, domChanges, overlays, dialog).', {
     ...taskInput,
     intent: z.enum(['click', 'type', 'select', 'check', 'submit', 'hover']),
     target: short,
@@ -174,23 +310,136 @@ export const toolContracts: ToolContract[] = [
     autoHeal: z.boolean().optional(),
     autoChallengeIntervention: z.boolean().optional(),
   }, actResult),
-  define('browser_get_cookies', 'cookies.get', 'Ambil cookies dari sesi tab aktif (termasuk HttpOnly/session cookies untuk analisis autentikasi).', {
-    ...taskInput, url: short.optional(), name: z.string().max(200).optional(), domain: z.string().max(200).optional(),
+  define('browser_get_cookies', 'cookies.get', 'Read cookies from the task profile session (including HttpOnly/session cookies). Works on non-active profiles without switching windows. Filter by url, domain, or name, or pass all: true for all profile cookies.', {
+    ...taskInput, url: short.optional(), name: z.string().max(200).optional(), domain: z.string().max(200).optional(), all: z.boolean().optional(),
   }, getCookiesResult),
-  define('browser_set_cookie', 'cookies.set', 'Setel atau suntikkan cookie ke sesi browser aktif (misal sessionid TikTok/auth token).', {
+  define('browser_export_cookies', 'cookies.export', 'Export cookies from the task profile session in Netscape cookies.txt format (compatible with curl, wget, yt-dlp) or JSON. Works on non-active profiles without switching windows. Saves to filePath (or Hero Downloads directory) by default.', {
+    ...taskInput,
+    format: z.enum(['netscape', 'json']).optional(),
+    url: short.optional(),
+    domain: z.string().max(200).optional(),
+    domains: z.array(z.string().min(1).max(200)).max(50).optional(),
+    filePath: z.string().min(1).max(1000).optional(),
+    includeContent: z.boolean().optional(),
+    includeHttpOnlyPrefix: z.boolean().optional(),
+    overwrite: z.boolean().optional(),
+  }, exportCookiesResult),
+  define('browser_set_cookie', 'cookies.set', 'Set a cookie in the active browser session.', {
     ...taskInput, url: short.optional(), name: z.string().min(1).max(200), value: z.string().max(10000), domain: z.string().max(200).optional(), path: z.string().max(500).optional(), secure: z.boolean().optional(), httpOnly: z.boolean().optional(), sameSite: z.enum(['unspecified', 'no_restriction', 'lax', 'strict']).optional(), expirationDate: z.number().optional(),
   }, setCookieResult),
-  define('browser_get_storage', 'storage.get', 'Baca nilai dari localStorage atau sessionStorage pada tab aktif.', {
+  define('browser_get_storage', 'storage.get', 'Read entries from localStorage or sessionStorage in the active tab.', {
     ...taskInput, type: z.enum(['local', 'session']).default('local'), key: z.string().max(200).optional(),
   }, getStorageResult),
-  define('browser_set_storage', 'storage.set', 'Ubah, hapus, atau bersihkan entri localStorage atau sessionStorage pada tab aktif.', {
+  define('browser_set_storage', 'storage.set', 'Set, remove, or clear entries in localStorage or sessionStorage in the active tab.', {
     ...taskInput, type: z.enum(['local', 'session']).default('local'), action: z.enum(['set', 'remove', 'clear']).default('set'), key: z.string().max(200).optional(), value: z.string().max(50000).optional(),
   }, setStorageResult),
-  define('browser_drag_and_drop', 'automation.dragAndDrop', 'Simulasikan gesture drag and drop mouse (misal menggeser slider puzzle CAPTCHA) dari target awal ke tujuan.', {
+  define('browser_drag_and_drop', 'automation.dragAndDrop', 'Simulate a mouse drag-and-drop gesture from a start target/coordinate to a destination target/coordinate.', {
     ...taskInput,
     from: z.object({ elementId: z.number().int().min(1).optional(), selector: short.optional(), x: z.number().optional(), y: z.number().optional() }).strict(),
     to: z.object({ elementId: z.number().int().min(1).optional(), selector: short.optional(), x: z.number().optional(), y: z.number().optional() }).strict(),
     steps: z.number().int().min(1).max(100).optional(),
   }, dragAndDropResult),
+  define('browser_mouse_move', 'automation.mouseMove', 'Move the virtual mouse cursor or draw strokes on a <canvas> without moving the OS cursor. Coordinates are relative to elementId/selector by default (or relative to the primary <canvas> when relative: true is set without an explicit target). Set draw: true to hold the mouse button down while moving, and waitForStable: true to wait for layout/scroll stability. Returns onCanvas, canvasChanged, crossedElements (all elements crossed by the stroke), nonCanvasTargets, overlays (modals/popups that appeared with close buttons), and warning.', {
+    ...taskInput,
+    x: z.number().optional(),
+    y: z.number().optional(),
+    from: z.object({ x: z.number(), y: z.number() }).strict().optional(),
+    path: z.array(z.object({ x: z.number(), y: z.number() }).strict()).min(1).max(500).optional(),
+    strokes: z.array(z.array(z.object({ x: z.number(), y: z.number() }).strict()).min(1).max(500)).min(1).max(100).optional(),
+    elementId: z.number().int().min(1).optional(),
+    selector: short.optional(),
+    relative: z.boolean().optional(),
+    draw: z.boolean().optional(),
+    waitForStable: z.boolean().optional(),
+    button: z.enum(['none', 'left', 'middle', 'right']).optional(),
+    steps: z.number().int().min(1).max(500).optional(),
+    stepDelayMs: z.number().int().min(0).max(500).optional(),
+    showCursor: z.boolean().optional(),
+  }, mouseMoveResult),
+  define('browser_draw_path', 'automation.drawPath', 'High-level canvas drawing tool accepting SVG path strings (svgPath / svgPaths with M, L, H, V, C, S, Q, T, A, Z commands) or geometric/Bezier shapes (cubic, quadratic, circle, ellipse, rect, line, polygon). Automatically positions relative to the target <canvas> (relative: true default), adaptively samples smooth curves (sampleDistancePx), controls drawing speed (slow, normal, fast, instant = no pauses), and reports onCanvas, canvasChanged, crossedElements, and overlays. Input coordinates are canvas pixels; the result gives from/to in viewport pixels (coordinateSpace) plus fromCanvas/toCanvas. Optional setup before drawing: tool and color press the button whose accessible name equals the value (case-insensitive, e.g. color "Orange"), lineWidth sets the brush-size slider; a control that is missing or ambiguous fails the call before anything is drawn. fill: true hatches the inside of closed shapes (circle, ellipse, rect, polygon, paths ending in Z) before the outline. returnPreview: true also returns an image of the canvas.', {
+    ...taskInput,
+    svgPath: z.string().min(1).max(50000).optional(),
+    svgPaths: z.array(z.string().min(1).max(50000)).min(1).max(100).optional(),
+    shapes: z.array(shapeSpec).min(1).max(100).optional(),
+    elementId: z.number().int().min(1).optional(),
+    selector: short.optional(),
+    relative: z.boolean().optional(),
+    offsetX: z.number().optional(),
+    offsetY: z.number().optional(),
+    scale: z.number().min(0.05).max(20).optional(),
+    sampleDistancePx: z.number().min(1).max(100).optional(),
+    speed: z.enum(['slow', 'normal', 'fast', 'instant']).optional(),
+    tool: z.string().trim().min(1).max(60).optional(),
+    color: z.string().trim().min(1).max(60).optional(),
+    lineWidth: z.number().min(1).max(500).optional(),
+    fill: z.boolean().optional(),
+    fillSpacingPx: z.number().min(1).max(50).optional(),
+    returnPreview: z.boolean().optional(),
+    waitForStable: z.boolean().optional(),
+    showCursor: z.boolean().optional(),
+  }, drawPathResult),
 ];
 export function contractFor(method: string): ToolContract | undefined { return toolContracts.find(tool => tool.method === method); }
+
+export const CORE_TOOL_NAMES = new Set<string>([
+  'browser_start_task',
+  'browser_get_task_status',
+  'browser_complete_task',
+  'browser_cancel_task',
+  'browser_pause_task',
+  'browser_resume_task',
+  'browser_list_profiles',
+  'browser_get_profile_logins',
+  'browser_duplicate_profile',
+  'browser_set_profile_mode',
+  'browser_switch_profile',
+  'browser_unlock_profile',
+
+  'browser_list_tabs',
+  'browser_new_tab',
+  'browser_close_tab',
+  'browser_switch_tab',
+  'browser_navigate',
+  'browser_reload',
+  'browser_back',
+  'browser_read_text',
+  'browser_extract_list',
+  'browser_set_media_mode',
+  'browser_observe',
+  'browser_act',
+  'browser_click',
+  'browser_type',
+  'browser_fill_form',
+  'browser_press_key',
+  'browser_mouse_move',
+  'browser_draw_path',
+  'browser_scroll',
+  'browser_wait',
+  'browser_evaluate',
+  'browser_read_network_requests',
+  'browser_add_init_script',
+  'browser_remove_init_script',
+  'browser_save_binary',
+  'browser_get_cookies',
+  'browser_export_cookies',
+  'browser_extract',
+  'browser_screenshot',
+  'browser_set_storage',
+  'browser_request_human_intervention',
+  'browser_restart_app',
+  'browser_set_tool_preset',
+  'browser_get_tool_preset',
+]);
+
+/** Recovery and preset-management tools that must remain available across all presets. */
+export const ALWAYS_ENABLED_TOOLS = new Set<string>([
+  'browser_set_tool_preset',
+  'browser_get_tool_preset',
+  'browser_reload',
+  'browser_read_text',
+  'browser_restart_app',
+  'browser_unlock_profile',
+  'browser_request_human_intervention',
+  'browser_cancel_task',
+  'browser_get_task_status',
+]);

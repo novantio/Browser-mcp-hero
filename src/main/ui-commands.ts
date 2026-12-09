@@ -62,6 +62,7 @@ export async function handleCommand(ctx: UiCommandContext, browser: BrowserManag
     return;
   }
   if (command.action === 'set-session-cookies') { profiles.setPersistSessionCookies(command.profileId, command.enabled); browser.emitState(); return; }
+  if (command.action === 'set-profile-readonly') { profiles.setReadOnly(command.profileId, command.enabled); browser.emitState(); return; }
   if (command.action === 'set-stealth') { browser.setStealth(command.profileId, command.enabled); return; }
   if (command.action === 'set-media-mode') { await browser.setMediaMode(command.mode); return; }
   if (command.action === 'rename-profile') { browser.renameProfile(command.profileId, command.name); return; }

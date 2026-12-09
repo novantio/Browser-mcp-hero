@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Draw and dialog fixture</title>
+  <style>
+    body { margin: 8px; font: 14px sans-serif; }
+    button { margin: 2px; }
+    #board { border: 1px solid #333; touch-action: none; display: block; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <button data-color="#ff8800" aria-label="Orange">Orange</button>
+    <button data-color="#0044ff" aria-label="Blue">Blue</button>
+    <button data-color="#111111" aria-label="Dup">Dup</button>
+    <button data-color="#222222" aria-label="Dup">Dup</button>
+    <button data-tool="pencil" aria-label="Pencil">Pencil</button>
+    <button data-tool="marker" aria-label="Marker">Marker</button>
+    <input id="size" type="range" min="2" max="60" value="4" aria-label="Brush size">
+    <input id="tint" type="color" value="#000000" aria-label="Tint">
+    <input id="when" type="datetime-local" aria-label="When">
+    <button id="del">Delete</button>
+    <button id="say">Say</button>
+    <button id="ask">Ask</button>
+    <span id="out"></span>
+  </div>
+  <!-- Same size as the real canvas where canvasChanged used to miss thin strokes. -->
+  <canvas id="board" width="787" height="417" aria-label="Drawing canvas"></canvas>
+  <script>
+    const ctx = document.getElementById('board').getContext('2d');
+    window.brush = { color: '#000000', width: 4, tool: 'pencil' };
+    window.strokes = 0;
+    window.result = null;
+    const board = document.getElementById('board');
+    const out = document.getElementById('out');
+    document.getElementById('size').addEventListener('input', event => { window.brush.width = Number(event.target.value); });
+    for (const button of document.querySelectorAll('[data-color]')) button.addEventListener('click', () => { window.brush.color = button.dataset.color; });
+    for (const button of document.querySelectorAll('[data-tool]')) button.addEventListener('click', () => { window.brush.tool = button.dataset.tool; });
+    document.getElementById('del').addEventListener('click', () => { window.result = confirm('Delete everything?') ? 'deleted' : 'kept'; out.textContent = window.result; });
+    document.getElementById('say').addEventListener('click', () => { alert('Saved'); window.result = 'alerted'; out.textContent = window.result; });
+    document.getElementById('ask').addEventListener('click', () => { const value = prompt('Name?', 'x'); window.result = value === null ? 'cancelled' : value; out.textContent = String(window.result); });
+    let down = false;
+    // Pointer position in canvas pixels, which differ from CSS pixels when the canvas is scaled.
+    const at = event => {
+      const rect = board.getBoundingClientRect();
+      return { x: (event.clientX - rect.left) * (board.width / rect.width), y: (event.clientY - rect.top) * (board.height / rect.height) };
+    };
+    board.addEventListener('pointerdown', event => {
+      down = true;
+      window.strokes++;
+      const p = at(event);
+      ctx.beginPath();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = window.brush.color;
+      ctx.lineWidth = window.brush.width;
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + 0.01, p.y);
+      ctx.stroke();
+    });
+    board.addEventListener('pointermove', event => {
+      if (!down) return;
+      const p = at(event);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    });
+    addEventListener('pointerup', () => { down = false; });
+    window.pixel = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data);
+    // Strongest alpha in the 3x3 block around a point, to allow for anti-aliasing.
+    window.near = (x, y) => {
+      const data = ctx.getImageData(Math.round(x) - 1, Math.round(y) - 1, 3, 3).data;
+      let max = 0;
+      for (let i = 3; i < data.length; i += 4) max = Math.max(max, data[i]);
+      return max;
+    };
+    // ?scale=0.5 shows the canvas at half its pixel size (CSS-scaled, like a hi-DPI canvas).
+    // ?big=1 makes it 3000x1500 pixels (4.5 megapixels) shown 1000px wide, the size at which
+    // the change check looks only around the stroke instead of at the whole canvas.
+    const params = new URLSearchParams(location.search);
+    if (params.get('big')) { board.width = 3000; board.height = 1500; board.style.width = '1000px'; }
+    else if (params.get('scale')) board.style.width = (787 * Number(params.get('scale'))) + 'px';
+    // ?nosize=1 leaves the only slider with no label that says it sets the brush size.
+    if (params.get('nosize')) {
+      const slider = document.getElementById('size');
+      slider.removeAttribute('aria-label');
+      slider.id = 'opacity';
+    }
+  </script>
+</body>
+</html>

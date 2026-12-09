@@ -222,7 +222,12 @@ export function fillPageForm(options: {
       filled.push({ field: key, elementId: heroId, matchedBy, type: matchedEl.type });
     } else if (matchedEl instanceof HTMLInputElement || matchedEl instanceof HTMLTextAreaElement) {
       const textVal = String(rawValue);
-      matchedEl.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
+      const preRect = matchedEl.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const vw = window.innerWidth || document.documentElement.clientWidth;
+      if (!(preRect.width > 0 && preRect.height > 0 && preRect.top >= 0 && preRect.left >= 0 && preRect.bottom <= vh && preRect.right <= vw)) {
+        matchedEl.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+      }
       matchedEl.focus();
 
       // Bypass prototype setter for controlled frameworks

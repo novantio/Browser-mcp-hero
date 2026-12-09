@@ -16,7 +16,7 @@ export abstract class BrowserData extends BrowserAutomation {
     limit?: number;
     clear?: boolean;
   } = {}) {
-    const tabId = options.tabId || this.activeTabId;
+    const tabId = options.tabId || this.currentTabId();
     return this.consoleMonitor.getLogs({ ...options, tabId });
   }
 
@@ -26,6 +26,45 @@ export abstract class BrowserData extends BrowserAutomation {
     limit?: number;
   } = {}) {
     return this.network.getActivity(options);
+  }
+
+  readNetworkRequests(options: {
+    urlPattern?: string;
+    method?: string;
+    resourceType?: string;
+    statusMin?: number;
+    statusMax?: number;
+    onlyFailed?: boolean;
+    limit?: number;
+    includeHeaders?: boolean;
+    includeBody?: boolean;
+    maxBodyLength?: number;
+    redactUrls?: boolean;
+    activeTabOnly?: boolean;
+    clear?: boolean;
+  } = {}) {
+    let contentsId: number | undefined;
+    if (options.activeTabOnly) {
+      const tab = this.active();
+      if (tab.view && !tab.view.webContents.isDestroyed()) {
+        contentsId = tab.view.webContents.id;
+      }
+    }
+    return this.network.readRequests({
+      urlPattern: options.urlPattern,
+      method: options.method,
+      resourceType: options.resourceType,
+      statusMin: options.statusMin,
+      statusMax: options.statusMax,
+      onlyFailed: options.onlyFailed,
+      limit: options.limit,
+      includeHeaders: options.includeHeaders,
+      includeBody: options.includeBody,
+      maxBodyLength: options.maxBodyLength,
+      redactUrls: options.redactUrls,
+      contentsId,
+      clear: options.clear,
+    });
   }
 
   getNetwork(): NetworkIntelligence {
@@ -38,75 +77,103 @@ export abstract class BrowserData extends BrowserAutomation {
     text?: string;
     state?: 'visible' | 'hidden' | 'attached' | 'detached';
     networkIdle?: boolean;
+    layoutStable?: boolean;
+    scrollStable?: boolean;
     expression?: string;
     timeoutMs?: number;
   }, signal?: AbortSignal): Promise<boolean> {
     if (options.ms && options.ms > 0) {
       await delay(Math.min(options.ms!, 60_000), undefined, { signal });
-      return true;
+      if (!options.selector && !options.text && !options.expression && !options.networkIdle && !options.layoutStable && !options.scrollStable) {
+        return true;
+      }
     }
     const timeout = Math.min(Math.max(options.timeoutMs ?? 10_000, 500), 60_000);
+    const start = Date.now();
+    const contents = this.getActiveWebContents();
+    const state = options.state || 'visible';
+    const hasDomCondition = Boolean(options.selector || options.text || options.expression);
+
+    if (hasDomCondition) {
+      let domMet = false;
+      while (Date.now() - start < timeout) {
+        signal?.throwIfAborted();
+        if (contents.isDestroyed() || contents.isCrashed()) {
+          throw new RpcError('PAGE_CRASHED', 'Halaman browser mengalami crash.');
+        }
+
+        const conditionMet = await this.run(contents, `
+          (() => {
+            if (${JSON.stringify(options.expression || '')}) {
+              try {
+                if (!Boolean(eval(${JSON.stringify(options.expression)}))) return false;
+              } catch {
+                return false;
+              }
+            }
+
+            if (${JSON.stringify(options.selector || '')}) {
+              const el = document.querySelector(${JSON.stringify(options.selector || '')});
+              const state = ${JSON.stringify(state)};
+              if (state === 'attached') {
+                if (!el) return false;
+              } else if (state === 'detached') {
+                if (el) return false;
+              } else if (!el) {
+                if (state !== 'hidden') return false;
+              } else {
+                const style = window.getComputedStyle(el);
+                const isBodyOrHtml = el === document.body || el === document.documentElement;
+                const hasSize = isBodyOrHtml || (el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+                const isVisible = style.display !== 'none' &&
+                                  style.visibility !== 'hidden' &&
+                                  style.visibility !== 'collapse' &&
+                                  style.opacity !== '0' &&
+                                  hasSize;
+                if (state === 'visible' && !isVisible) return false;
+                if (state === 'hidden' && isVisible) return false;
+              }
+            }
+
+            if (${JSON.stringify(options.text || '')}) {
+              const hasText = Boolean(document.body && (document.body.innerText || document.body.textContent || '').includes(${JSON.stringify(options.text || '')}));
+              if (!hasText) return false;
+            }
+
+            return true;
+          })()
+        `).catch(() => false);
+
+        if (conditionMet) {
+          domMet = true;
+          break;
+        }
+        await delay(100, undefined, { signal });
+      }
+      if (!domMet) {
+        throw new RpcError('TIMEOUT', 'Kondisi yang ditunggu belum terpenuhi.');
+      }
+    }
 
     if (options.networkIdle) {
-      return await this.network.waitForIdle({ idleTimeMs: 500, timeoutMs: timeout }, signal);
+      const remaining = Math.max(500, timeout - (Date.now() - start));
+      const idleOk = await this.network.waitForIdle({ idleTimeMs: 500, timeoutMs: remaining }, signal);
+      if (!idleOk) return false;
     }
 
-    const contents = this.getActiveWebContents();
-    const start = Date.now();
-    const state = options.state || 'visible';
-
-    while (Date.now() - start < timeout) {
-      signal?.throwIfAborted();
-      if (contents.isDestroyed() || contents.isCrashed()) {
-        throw new RpcError('PAGE_CRASHED', 'Halaman browser mengalami crash.');
+    if (options.layoutStable || options.scrollStable) {
+      const remaining = Math.max(300, timeout - (Date.now() - start));
+      const settled = await this.waitForScrollSettle(
+        contents,
+        { timeoutMs: remaining, requireIdleWhenStationary: true },
+        signal
+      );
+      if (!settled) {
+        throw new RpcError('TIMEOUT', 'Batas waktu menunggu posisi scroll/layout stabil terlampaui.');
       }
-
-      const conditionMet = await this.run(contents, `
-        (() => {
-          if (${JSON.stringify(options.expression || '')}) {
-            try {
-              return Boolean(eval(${JSON.stringify(options.expression)}));
-            } catch {
-              return false;
-            }
-          }
-
-          if (${JSON.stringify(options.selector || '')}) {
-            const el = document.querySelector(${JSON.stringify(options.selector || '')});
-            const state = ${JSON.stringify(state)};
-            if (state === 'attached') return Boolean(el);
-            if (state === 'detached') return !el;
-
-            if (!el) {
-              return state === 'hidden';
-            }
-
-            const style = window.getComputedStyle(el);
-            const isBodyOrHtml = el === document.body || el === document.documentElement;
-            const hasSize = isBodyOrHtml || (el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
-            const isVisible = style.display !== 'none' &&
-                              style.visibility !== 'hidden' &&
-                              style.visibility !== 'collapse' &&
-                              style.opacity !== '0' &&
-                              hasSize;
-
-            if (state === 'visible') return isVisible;
-            if (state === 'hidden') return !isVisible;
-            return false;
-          }
-
-          if (${JSON.stringify(options.text || '')}) {
-            return Boolean(document.body && (document.body.innerText || document.body.textContent || '').includes(${JSON.stringify(options.text || '')}));
-          }
-
-          return true;
-        })()
-      `).catch(() => false);
-
-      if (conditionMet) return true;
-      await delay(100, undefined, { signal });
     }
-    throw new RpcError('TIMEOUT', 'Kondisi yang ditunggu belum terpenuhi.');
+
+    return true;
   }
 
   /**

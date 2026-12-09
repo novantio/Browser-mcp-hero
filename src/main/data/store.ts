@@ -15,6 +15,7 @@ export class DataStore {
  put<T>(kind:string,id:string,value:T):void{this.db.prepare('INSERT INTO documents(kind,id,created,json) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET json=excluded.json').run(kind,id,Date.now(),JSON.stringify(value));}
  get<T>(kind:string,id:string):T{const row=this.db.prepare('SELECT json FROM documents WHERE kind=? AND id=?').get(kind,id);if(!row)throw new RpcError('DATA_NOT_FOUND','Data tidak ditemukan.');return JSON.parse(String(row.json)) as T;}
  list<T>(kind:string):T[]{return this.db.prepare('SELECT json FROM documents WHERE kind=? ORDER BY created DESC,rowid DESC').all(kind).map(r=>JSON.parse(String(r.json)) as T);}
+ count(kind:string):number{return Number((this.db.prepare('SELECT COUNT(*) AS n FROM documents WHERE kind=?').get(kind) as {n:number}|undefined)?.n??0);}
  transaction<T>(work:()=>T):T{this.db.exec('BEGIN IMMEDIATE');try{const result=work();this.db.exec('COMMIT');return result;}catch(error){this.db.exec('ROLLBACK');throw error;}}
  addRecord(record:DataRecord):void{
   if(this.db.prepare('SELECT id FROM records WHERE id=?').get(record.id))return;

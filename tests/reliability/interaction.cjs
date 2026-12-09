@@ -66,7 +66,7 @@ module.exports = async ({ app, url, call, raw, action, expectError, reset, test,
     });
   }
 
-  await test('evaluate supports top-level await and multi-statement scripts natively', async () => {
+  await test('evaluate supports top-level await, returned Promises, and multi-statement scripts natively', async () => {
     await reset();
     const res1 = await action('browser_evaluate', {
       script: 'await new Promise(r => setTimeout(() => r(42), 50));'
@@ -77,6 +77,17 @@ module.exports = async ({ app, url, call, raw, action, expectError, reset, test,
       script: 'const a = [10, 20, 30]; a.reduce((acc, v) => acc + v, 0);'
     });
     assert.equal(res2, 60);
+
+    // Returning a Promise or async IIFE without top-level await must unwrap instead of returning {}
+    const res3 = await action('browser_evaluate', {
+      script: 'new Promise(r => setTimeout(() => r({ ready: true, items: 5 }), 25))'
+    });
+    assert.deepEqual(res3, { ready: true, items: 5 });
+
+    const res4 = await action('browser_evaluate', {
+      script: '(async () => { return { mode: "async-iife" }; })()'
+    });
+    assert.deepEqual(res4, { mode: 'async-iife' });
   });
 
   await test('stealth anti-bot cloaks navigator.webdriver, mocks window.chrome and plugins', async () => {
@@ -139,14 +150,71 @@ module.exports = async ({ app, url, call, raw, action, expectError, reset, test,
     await expectError('browser_click', { text: 'Duplicate' }, 'ELEMENT_AMBIGUOUS', 'not_executed');
   });
 
-  await test('observe extracts semantic snapshot with numbered element IDs', async () => {
+  await test('observe extracts semantic snapshot with numbered element IDs, canvas, and custom pointer controls', async () => {
     const guest = await reset();
+    await guest.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.id = 'main-canvas';
+      c.width = 300;
+      c.height = 150;
+      c.style.cssText = 'width:300px;height:150px;display:block;';
+      document.body.appendChild(c);
+
+      const tool = document.createElement('div');
+      tool.className = 'tool autodraw active';
+      tool.style.cssText = 'width:40px;height:40px;cursor:pointer;display:inline-block;';
+      document.body.appendChild(tool);
+
+      const iconTool = document.createElement('div');
+      iconTool.className = 'tool';
+      iconTool.style.cssText = 'width:40px;height:40px;display:inline-block;';
+      iconTool.innerHTML = '<img src="/assets/icons/fill.svg" style="width:24px;height:24px;display:block;">';
+      document.body.appendChild(iconTool);
+
+      const suggestionImg = document.createElement('img');
+      suggestionImg.src = '/stencils/bicycle.svg';
+      suggestionImg.style.cssText = 'width:36px;height:36px;cursor:pointer;display:inline-block;';
+      document.body.appendChild(suggestionImg);
+    });
     const obs = await action('browser_observe', { format: 'both' });
     assert.ok(obs.url);
     assert.ok(obs.elements && obs.elements.length > 0);
     assert.ok(obs.text && obs.text.includes('[1]'));
     const submitEl = obs.elements.find(el => el.name === 'Sign in');
     assert.ok(submitEl && submitEl.id >= 1);
+
+    const canvasEl = obs.elements.find(el => el.tag === 'canvas' && el.name === 'main-canvas');
+    assert.ok(canvasEl, 'Visible <canvas> should be detected by browser_observe');
+    assert.equal(canvasEl.role, 'canvas');
+    assert.ok(canvasEl.bounds && canvasEl.bounds.width === 300 && canvasEl.bounds.height === 150);
+
+    const customToolEl = obs.elements.find(el => el.name === 'tool autodraw active');
+    assert.ok(customToolEl, 'Custom cursor:pointer div should be detected with className fallback');
+    assert.equal(customToolEl.role, 'button');
+
+    const iconToolEl = obs.elements.find(el => el.name === 'fill');
+    assert.ok(iconToolEl, 'div.tool with inner img[src] should be detected and named after icon stem');
+    assert.equal(iconToolEl.role, 'button');
+
+    const suggestionEl = obs.elements.find(el => el.name === 'bicycle');
+    assert.ok(suggestionEl, 'Clickable suggestion img should be detected and named after src stem');
+    assert.equal(suggestionEl.role, 'button');
+  });
+
+  await test('click supports x,y coordinates and repeat times parameter', async () => {
+    const guest = await reset();
+    await guest.evaluate(() => {
+      window.__coordClicks = 0;
+      const box = document.createElement('div');
+      box.id = 'coord-click-target';
+      box.style.cssText = 'position:fixed;left:40px;top:40px;width:60px;height:60px;z-index:9999;background:#eee;';
+      box.addEventListener('click', () => { window.__coordClicks++; });
+      document.body.appendChild(box);
+    });
+    const res = await action('browser_click', { x: 65, y: 65, times: 4, delayMs: 10 });
+    assert.equal(res.ok, true);
+    assert.equal(res.clicked, 4);
+    assert.equal(await guest.evaluate(() => window.__coordClicks), 4);
   });
 
   await test('type and click by elementId works reliably without CSS selector', async () => {

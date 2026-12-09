@@ -31,7 +31,10 @@ export function fillPageInput(target: string | { elementId?: number; selector?: 
     el = matches[0]!;
   }
   if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return 'ELEMENT_NOT_EDITABLE';
-  if (el instanceof HTMLInputElement && !['text', 'search', 'email', 'password', 'tel', 'url', 'number'].includes(el.type))
+  // Sliders and pickers take one whole value (no appending); the browser clamps or rounds it
+  // to min/max/step, and a different final value is reported as INPUT_VALUE_REJECTED below.
+  const wholeValueTypes = ['range', 'color', 'date', 'time', 'datetime-local', 'month', 'week'];
+  if (el instanceof HTMLInputElement && !['text', 'search', 'email', 'password', 'tel', 'url', 'number', ...wholeValueTypes].includes(el.type))
     return 'ELEMENT_NOT_EDITABLE';
   if (el.matches(':disabled') || el.readOnly || el.closest('[inert], [aria-disabled="true"]')) return 'ELEMENT_NOT_INTERACTABLE';
   for (let parent: Element | null = el; parent; parent = parent.parentElement) {
@@ -39,10 +42,15 @@ export function fillPageInput(target: string | { elementId?: number; selector?: 
     if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0') return 'ELEMENT_NOT_INTERACTABLE';
   }
   if (!el.getClientRects().length) return 'ELEMENT_NOT_INTERACTABLE';
-  el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
+  const preRect = el.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  if (!(preRect.width > 0 && preRect.height > 0 && preRect.top >= 0 && preRect.left >= 0 && preRect.bottom <= vh && preRect.right <= vw)) {
+    el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+  }
   el.focus();
   if (document.activeElement !== el) return 'ELEMENT_NOT_INTERACTABLE';
-  const value = (clear ? '' : el.value) + text;
+  const value = el instanceof HTMLInputElement && wholeValueTypes.includes(el.type) ? text : (clear ? '' : el.value) + text;
   // Bypass an instance value tracker so controlled forms can detect the input event.
   const prototype = el instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(prototype, 'value')!.set!;
@@ -50,8 +58,16 @@ export function fillPageInput(target: string | { elementId?: number; selector?: 
   el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: null }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
   const current = el;
-  return current instanceof HTMLInputElement || current instanceof HTMLTextAreaElement
-    ? (current.value === value ? null : 'INPUT_VALUE_REJECTED') : 'INPUT_VALUE_REJECTED';
+  if (!(current instanceof HTMLInputElement || current instanceof HTMLTextAreaElement)) return 'INPUT_VALUE_REJECTED';
+  // The browser normalises some values it accepts (#FF8800 -> #ff8800, 30.0 -> 30, a date-time
+  // loses ":00" seconds), so compare what it means, not the exact characters.
+  let kept = current.value === value;
+  if (current instanceof HTMLInputElement && wholeValueTypes.includes(current.type)) {
+    if (current.type === 'range') kept = value.trim() !== '' && Number.isFinite(Number(value)) && Number(current.value) === Number(value);
+    else if (current.type === 'color') kept = current.value.toLowerCase() === value.toLowerCase();
+    else kept = value === '' ? current.value === '' : current.value !== '';
+  }
+  return kept ? null : 'INPUT_VALUE_REJECTED';
 }
 
 export function clickPageElement(target: { elementId?: number; selector?: string; text?: string }): string | null {
@@ -103,7 +119,7 @@ export function clickPageElement(target: { elementId?: number; selector?: string
       if (node instanceof HTMLInputElement && ['button', 'submit', 'reset'].includes(node.type)) {
         raw = node.value || '';
       } else {
-        raw = (node instanceof HTMLElement ? node.innerText : node.textContent) || node.textContent || '';
+        raw = node.textContent || '';
       }
       if (!raw && node.hasAttribute('aria-label')) {
         raw = node.getAttribute('aria-label') || '';
@@ -165,7 +181,12 @@ export function clickPageElement(target: { elementId?: number; selector?: string
     return 'ELEMENT_NOT_INTERACTABLE';
   }
 
-  el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
+  const preRect = el.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  if (!(preRect.width > 0 && preRect.height > 0 && preRect.top >= 0 && preRect.left >= 0 && preRect.bottom <= vh && preRect.right <= vw)) {
+    el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+  }
 
   const rect = el.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) {
@@ -209,6 +230,7 @@ export function clickPageElement(target: { elementId?: number; selector?: string
     }
   }
 
+  (window as any).__heroLastClickedEl = el;
   if (typeof (el as HTMLElement).click === 'function') {
     (el as HTMLElement).click();
   } else {
@@ -276,7 +298,12 @@ export function selectPageOption(
 
   if (!matchedOption || targetIndex === -1) return 'ELEMENT_NOT_FOUND';
 
-  el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
+  const preRect = el.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  if (!(preRect.width > 0 && preRect.height > 0 && preRect.top >= 0 && preRect.left >= 0 && preRect.bottom <= vh && preRect.right <= vw)) {
+    el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+  }
   el.focus();
   el.selectedIndex = targetIndex;
   el.value = matchedOption.value;
@@ -309,7 +336,12 @@ export function setCheckboxState(
     if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0') return 'ELEMENT_NOT_INTERACTABLE';
   }
 
-  el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
+  const preRect = el.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  if (!(preRect.width > 0 && preRect.height > 0 && preRect.top >= 0 && preRect.left >= 0 && preRect.bottom <= vh && preRect.right <= vw)) {
+    el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+  }
   el.focus();
 
   if (el.checked !== checked) {
@@ -340,7 +372,7 @@ export function hoverPageElement(target: { elementId?: number; selector?: string
   } else if (target.text) {
     const targetText = target.text.trim().toLowerCase();
     const all = Array.from(document.body ? document.body.querySelectorAll('*:not(script):not(style)') : []);
-    const match = all.find(node => ((node instanceof HTMLElement ? node.innerText : node.textContent) || '').trim().toLowerCase().includes(targetText));
+    const match = all.find(node => (node.textContent || '').trim().toLowerCase().includes(targetText));
     if (!match) return 'ELEMENT_NOT_FOUND';
     el = match;
   } else {
@@ -352,7 +384,12 @@ export function hoverPageElement(target: { elementId?: number; selector?: string
     if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0') return 'ELEMENT_NOT_INTERACTABLE';
   }
 
-  el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
+  const preRect = el.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  if (!(preRect.width > 0 && preRect.height > 0 && preRect.top >= 0 && preRect.left >= 0 && preRect.bottom <= vh && preRect.right <= vw)) {
+    el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+  }
   el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, cancelable: true, view: window }));
   el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window }));
   el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, view: window }));

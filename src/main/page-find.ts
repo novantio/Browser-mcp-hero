@@ -102,6 +102,7 @@ export function findPageElements(options: {
         const type = (el as HTMLInputElement).type || 'text';
         if (['checkbox', 'radio'].includes(type)) role = type;
         else if (['button', 'submit', 'reset'].includes(type)) role = 'button';
+        else if (type === 'range') role = 'slider';
         else role = 'textbox';
       } else {
         role = tag;
@@ -126,7 +127,7 @@ export function findPageElements(options: {
       name = el.placeholder || el.name || '';
     }
     if (!name) {
-      name = ((el instanceof HTMLElement ? el.innerText : el.textContent) || '').trim();
+      name = (el.textContent || '').trim();
     }
     name = name.replace(/\s+/g, ' ').slice(0, 150);
 
@@ -137,7 +138,7 @@ export function findPageElements(options: {
     // query like "Add button for Tea" can tell identical buttons apart.
     let context = '';
     for (let parent = el.parentElement, depth = 0; parent && parent !== document.body && depth < 5; parent = parent.parentElement, depth++) {
-      const text = ((parent as HTMLElement).innerText || parent.textContent || '').replace(/\s+/g, ' ').trim();
+      const text = (parent.textContent || '').replace(/\s+/g, ' ').trim();
       if (text.length > name.length + 2) {
         if (text.length <= 300) context = text.replace(name, '').replace(/\s+/g, ' ').trim().slice(0, 150);
         break;
@@ -266,7 +267,7 @@ export function getPageFocusedElement(): {
   const heroIdStr = el.getAttribute('data-hero-id');
   const elementId = heroIdStr ? parseInt(heroIdStr, 10) : undefined;
   const role = el.getAttribute('role') || tag;
-  const name = ((el instanceof HTMLElement ? el.innerText : el.textContent) || el.getAttribute('aria-label') || '').slice(0, 50).trim() || undefined;
+  const name = (el.textContent || el.getAttribute('aria-label') || '').slice(0, 50).trim() || undefined;
 
   return { elementId, tag, role, name, id };
 }

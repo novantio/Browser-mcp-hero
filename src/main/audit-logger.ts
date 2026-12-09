@@ -4,6 +4,9 @@ import { appendFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { ActivityEvent } from '../shared/types';
 
+const SENSITIVE_KEY_REGEX = /(?:pass|pwd|secret|token|credential|auth|cookie|api_?key)/i;
+const SIMPLE_ID_SELECTOR_REGEX = /^#[a-zA-Z0-9_-]+$/;
+
 export interface AuditEntry {
   id?: string;
   timestamp?: string;
@@ -34,19 +37,21 @@ export class AuditLogger {
    */
   sanitizeParams(params: Record<string, unknown> = {}): Record<string, unknown> {
     const result: Record<string, unknown> = {};
-    const sensitiveKeyRegex = /(?:pass|pwd|secret|token|credential|auth|cookie|api_?key)/i;
-    
 
     for (const [key, value] of Object.entries(params)) {
-      if (sensitiveKeyRegex.test(key)) {
+      if (SENSITIVE_KEY_REGEX.test(key)) {
         result[key] = '••••••••';
-      } else if (['text', 'key', 'message', 'reason'].includes(key)) {
+      } else if (['text', 'key', 'message', 'reason', 'script', 'expression', 'headers'].includes(key)) {
         result[key] = '••••••••';
       } else if (key === 'selector' && typeof value === 'string') {
-        result[key] = /^#[a-zA-Z0-9_-]+$/.test(value) ? value : '[selector]';
+        result[key] = SIMPLE_ID_SELECTOR_REGEX.test(value) ? value : '[selector]';
       } else if (typeof value === 'string') {
         // Redact token-like query params in URLs
         result[key] = redactText(value);
+      } else if (Array.isArray(value)) {
+        result[key] = value.map(item =>
+          typeof item === 'object' && item !== null ? this.sanitizeParams(item as Record<string, unknown>) : item
+        );
       } else if (typeof value === 'object' && value !== null) {
         result[key] = this.sanitizeParams(value as Record<string, unknown>);
       } else {
@@ -145,8 +150,19 @@ export class AuditLogger {
         return `Ambil log konsol browser`;
       case 'automation.getNetworkActivity':
         return `Ambil ringkasan aktivitas jaringan`;
+      case 'automation.readNetworkRequests':
+        return `Baca log request/response jaringan${params.urlPattern ? ` (${params.urlPattern})` : ''}`;
+      case 'automation.addInitScript':
+        return `Daftarkan init script pra-muat${params.name ? ` (${params.name})` : ''}`;
+      case 'automation.listInitScripts':
+        return `Daftar init script pra-muat`;
+      case 'automation.removeInitScript':
+        return params.clearAll ? `Hapus semua init script pra-muat` : `Hapus init script pra-muat`;
+      case 'automation.saveBinary':
+        return `Simpan data biner ke disk${params.fileName ? ` (${params.fileName})` : ''}`;
       case 'automation.waitFor':
         if (params.networkIdle) return 'Menunggu jaringan tenang (network idle)';
+        if (params.layoutStable || params.scrollStable) return 'Menunggu posisi scroll dan layout halaman stabil';
         if (params.expression) return 'Menunggu evaluasi ekspresi JavaScript';
         return `Menunggu ${params.selector ? `elemen ${params.selector}${params.state ? ` (${params.state})` : ''}` : `${params.ms}ms`}`;
       case 'automation.extractList':
@@ -169,6 +185,8 @@ export class AuditLogger {
         return `Eksekusi aksi otonom: ${params.intent} ${params.target || ''}`.trim();
       case 'cookies.get':
         return `Ambil cookies sesi browser`;
+      case 'cookies.export':
+        return `Ekspor cookies sesi (${params.format || 'netscape'})`;
       case 'cookies.set':
         return `Setel cookie: ${params.name || 'session'}`;
       case 'storage.get':
@@ -177,6 +195,8 @@ export class AuditLogger {
         return `${params.action || 'set'} pada ${params.type || 'local'}Storage`;
       case 'automation.dragAndDrop':
         return `Drag and drop gesture`;
+      case 'automation.mouseMove':
+        return params.draw ? `Menggambar dengan mouse virtual` : `Gerakkan mouse virtual`;
       case 'tasks.create':
         return `Memulai tugas otomasi`;
       case 'profiles.unlock':

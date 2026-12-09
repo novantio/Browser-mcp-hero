@@ -100,7 +100,7 @@ export class McpBridge {
   private async runRequest(body: string, res: ServerResponse): Promise<void> {
     const controller = new AbortController();
     this.requests.add(controller);
-    const timer = setTimeout(() => controller.abort(new RpcError('TIMEOUT', 'Batas waktu operasi habis.')), 65000);
+    let timer = setTimeout(() => controller.abort(new RpcError('TIMEOUT', 'Batas waktu operasi habis.')), 65000);
     const disconnected = () => { if (!res.writableEnded) controller.abort(new RpcError('CANCELLED', 'Permintaan dibatalkan.')); };
     res.on('close', disconnected);
     let method = '';
@@ -119,6 +119,12 @@ export class McpBridge {
         const checked = contract.input.safeParse(parsed.params);
         if (!checked.success) throw new RpcError('INVALID_INPUT', 'Parameter tidak sesuai skema tool.');
         params = checked.data;
+        const requestedTimeout = typeof params.timeoutMs === 'number' && Number.isFinite(params.timeoutMs) ? params.timeoutMs : 0;
+        if (requestedTimeout > 50000) {
+          clearTimeout(timer);
+          const extendedMs = Math.min(330000, Math.max(65000, requestedTimeout + 15000));
+          timer = setTimeout(() => controller.abort(new RpcError('TIMEOUT', 'Batas waktu operasi habis.')), extendedMs);
+        }
       }
       const result = await this.dispatch(method, params, controller.signal);
       const valid = contract ? contract.output.safeParse(result) : null;
@@ -138,10 +144,28 @@ export class McpBridge {
   private log(method: string, params: Record<string, unknown>, status: 'SUCCESS' | 'FAILED', started: number, error?: string): void {
     if (!method || method === 'ping') return;
     const taskId = typeof params.taskId === 'string' ? params.taskId : undefined;
+    const durationMs = Date.now() - started;
+    if (taskId) {
+      const targetHint = params.url
+        ? String(params.url).slice(0, 80)
+        : params.selector
+          ? String(params.selector).slice(0, 60)
+          : params.elementId !== undefined
+            ? `#${params.elementId}`
+            : params.target
+              ? String(params.target).slice(0, 60)
+              : '';
+      const summary = `${method}${targetHint ? ` (${targetHint})` : ''}${error ? ` — ${error.slice(0, 120)}` : ` [${durationMs}ms]`}`;
+      this.config.tasks.recordTaskAction(taskId, {
+        action: method,
+        summary,
+        status: status.toLowerCase(),
+      });
+    }
     this.config.auditLogger?.log({
       source: 'mcp', action: method, params, status, error, taskId,
       profileId: taskId ? this.config.tasks.getTask(taskId)?.profileId : this.config.profiles.activeProfileId,
-      durationMs: Date.now() - started,
+      durationMs,
     });
   }
 
@@ -225,12 +249,58 @@ export class McpBridge {
       tasks.forceUnlockProfile(String(params.profileId));
       return { ok: true, profileId: String(params.profileId) };
     }
+    if (method === 'profiles.setReadOnly') {
+      const pid = String(params.profileId);
+      const enabled = Boolean(params.readOnly);
+      profiles.setReadOnly(pid, enabled);
+      if (typeof (browser as any).emitState === 'function') (browser as any).emitState();
+      return { ok: true, profileId: pid, readOnly: enabled };
+    }
     if (method === 'tasks.create') {
+      if (params.restoreWindow === true && typeof (browser as any).restoreWindowIfMinimized === 'function') {
+        (browser as any).restoreWindowIfMinimized();
+      } else if (typeof (browser as any).layout === 'function') {
+        (browser as any).layout();
+      }
       const targetProfile = String(params.profileId || profiles.activeProfileId);
+      // Switching swaps the active tab under any action still in flight, so wait for it first.
+      if (params.activateProfile === true && profiles.activeProfileId !== targetProfile && this.browserBusy) {
+        throw new RpcError('BROWSER_BUSY', 'Tunggu operasi browser yang sedang berjalan sebelum mengaktifkan profil lain.');
+      }
       if (params.force) tasks.forceUnlockProfile(targetProfile);
       const ttlSec = params.ttlSeconds !== undefined ? Number(params.ttlSeconds) : 600;
       const retentionSec = params.retentionSeconds !== undefined ? Number(params.retentionSeconds) : 1800;
-      return tasks.createTask(targetProfile, taskId || undefined, ttlSec, retentionSec);
+      const previousActiveProfileId = profiles.activeProfileId;
+      const restoreProfileOnComplete = params.restoreProfileOnComplete === true;
+      const background = params.background === true;
+      const created = tasks.createTask(targetProfile, taskId || undefined, ttlSec, retentionSec, {
+        readOnly: params.readOnly !== undefined ? Boolean(params.readOnly) : undefined,
+        background,
+        restoreProfileOnComplete,
+        ...(restoreProfileOnComplete ? { previousActiveProfileId } : {}),
+        dialogPolicy: params.dialogPolicy === 'accept' || params.dialogPolicy === 'dismiss' ? params.dialogPolicy : undefined,
+      });
+      // Opt-in only: switching moves the visible window, which a person may be using.
+      if (params.activateProfile === true && profiles.activeProfileId !== targetProfile) {
+        try { browser.switchProfile(targetProfile); }
+        catch (error) {
+          try { tasks.cancelTask(created.id); } catch { /* task already gone */ }
+          throw error;
+        }
+      }
+      const windowState = typeof (browser as any).getWindowState === 'function' ? (browser as any).getWindowState() : undefined;
+      const viewport = typeof (browser as any).getViewportSize === 'function' ? (browser as any).getViewportSize() : undefined;
+      const warning = windowState === 'minimized'
+        ? 'Jendela Hero Browser sedang terminimalkan (minimized). Viewport virtual, observasi, dan screenshot tetap berjalan di latar belakang — jangan panggil restoreWindow atau browser_set_visibility kecuali pengguna meminta menampilkannya.'
+        : windowState === 'hidden'
+          ? 'Jendela Hero Browser berjalan di latar belakang (hidden). Viewport virtual dan screenshot tetap aktif — jangan panggil browser_set_visibility kecuali pengguna meminta menampilkannya.'
+          : undefined;
+      return {
+        ...created,
+        ...(windowState ? { windowState } : {}),
+        ...(viewport ? { viewport } : {}),
+        ...(warning ? { warning } : {}),
+      };
     }
     if (method === 'tasks.list') return tasks.listTasks();
     if (method === 'tasks.get') {
@@ -238,17 +308,52 @@ export class McpBridge {
       if (!task) throw new RpcError('TASK_NOT_FOUND', 'Tugas tidak ditemukan.');
       return task;
     }
-    if (method === 'tasks.cancel') { tasks.cancelTask(taskId); return tasks.getTask(taskId); }
+    if (method === 'tasks.cancel') {
+      const before = tasks.getTask(taskId);
+      tasks.cancelTask(taskId);
+      if (before?.restoreProfileOnComplete && before.previousActiveProfileId && profiles.activeProfileId !== before.previousActiveProfileId) {
+        try { browser.switchProfile(before.previousActiveProfileId); } catch {}
+      }
+      return tasks.getTask(taskId);
+    }
     if (method === 'tasks.pause') return tasks.pauseTask(taskId);
     if (method === 'tasks.resumeIntervention') {
       const resumed = tasks.resumeTask(taskId, params.resumeToken as string | undefined);
       // The human may have navigated while in control; report where the tab is now.
       return { ...resumed, page: await this.pageState() };
     }
-    if (method === 'tasks.complete') { tasks.completeTask(taskId); return tasks.getTask(taskId); }
-    if (method === 'tasks.requestIntervention') return tasks.requestHumanIntervention(taskId, {
-      reason: String(params.reason), message: String(params.message), timeoutMs: params.timeoutMs as number | undefined,
-    });
+    if (method === 'tasks.complete') {
+      const before = tasks.getTask(taskId);
+      tasks.completeTask(taskId);
+      if (before?.restoreProfileOnComplete && before.previousActiveProfileId && profiles.activeProfileId !== before.previousActiveProfileId) {
+        try { browser.switchProfile(before.previousActiveProfileId); } catch {}
+      }
+      return tasks.getTask(taskId);
+    }
+    if (method === 'tasks.requestIntervention') {
+      const required = tasks.requestHumanIntervention(taskId, {
+        reason: String(params.reason), message: String(params.message), timeoutMs: params.timeoutMs as number | undefined,
+      });
+      // Optional: hold this call until the person finishes (or the wait runs out), so the agent
+      // need not guess when to look again. Capped below the MCP client's 70 s request limit.
+      const waitMs = Math.min(Math.max(Number(params.waitSeconds) || 0, 0), 55) * 1000;
+      if (waitMs <= 0) return required;
+      const deadline = Date.now() + waitMs;
+      while (Date.now() < deadline && !requestSignal.aborted) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        const current = tasks.getTask(taskId);
+        if (current?.status !== 'WAITING_FOR_HUMAN') {
+          return {
+            status: current?.status === 'RUNNING' ? 'resumed' : 'ended',
+            taskId,
+            taskStatus: current?.status ?? 'UNKNOWN',
+            ...(current?.error ? { error: current.error } : {}),
+            ...(current?.status === 'RUNNING' ? { page: await this.pageState() } : {}),
+          };
+        }
+      }
+      return { ...required, stillWaiting: true };
+    }
 
     const dataResult = await dispatchDataMethod(this.config, method, params);
     if (dataResult !== NOT_DATA_METHOD) return dataResult;
@@ -256,13 +361,14 @@ export class McpBridge {
     if (['data.extractSchema', 'data.discover', 'data.extractMultiStrategy', 'data.collect', 'data.healSelector', 'data.copilotSynthesize'].includes(method)) {
       if (this.browserBusy) throw new RpcError('BROWSER_BUSY', 'Tunggu operasi browser yang sedang berjalan.');
       const task = tasks.assertRunnable(taskId);
-      if (profiles.activeProfileId !== task.profileId) {
-        throw new RpcError('TASK_PROFILE_MISMATCH', 'Profil task belum aktif di jendela browser. Panggil browser_switch_profile { taskId, profileId } dulu, lalu ulangi perintah.');
+      const canRunInBackground = Boolean(task.background && typeof (browser as any).withTargetProfile === 'function');
+      if (profiles.activeProfileId !== task.profileId && !canRunInBackground) {
+        throw new RpcError('TASK_PROFILE_MISMATCH', 'Profil task belum aktif di jendela browser. Gunakan background: true pada browser_start_task untuk menjalankan di latar belakang, atau panggil browser_switch_profile { taskId, profileId } dulu.');
       }
       const signal = AbortSignal.any([requestSignal, tasks.signal(taskId)]);
       signal.throwIfAborted();
       this.browserBusy = true;
-      const work = (async () => {
+      const runDataWork = async () => {
         if (method === 'data.extractSchema') return await browser.extractSchema(params.schema as any);
         if (method === 'data.discover') return await browser.discoverLinks(params.keyword as string | undefined, params.limit as number | undefined);
         if (method === 'data.extractMultiStrategy') {
@@ -282,26 +388,48 @@ export class McpBridge {
           return await jobRunner.copilot.synthesize(browser.getActiveWebContents(), String(params.targetUrl), params.goalContract as any);
         }
         return null;
-      })();
+      };
+      const work = canRunInBackground && profiles.activeProfileId !== task.profileId
+        ? (browser as any).withTargetProfile(task.profileId, runDataWork)
+        : runDataWork();
       void work.finally(() => { this.browserBusy = false; }).catch(() => {});
       return await untilAborted(work, signal);
     }
 
     if (this.browserBusy) throw new RpcError('BROWSER_BUSY', 'Tunggu operasi browser yang sedang berjalan.');
     let signal = requestSignal;
+    let scopedProfileId: string | null = null;
     // Profile housekeeping is not tied to a task; ProfileManager still refuses locked profiles.
-    if (!['profiles.create', 'profiles.duplicate', 'profiles.rename', 'profiles.delete'].includes(method)) {
+    if (!['profiles.create', 'profiles.duplicate', 'profiles.rename', 'profiles.delete', 'profiles.setReadOnly'].includes(method)) {
       const task = tasks.assertRunnable(taskId);
+      const isBackgroundFetchRead =
+        method === 'automation.readText'
+        && typeof params.url === 'string'
+        && params.url.trim().length > 0
+        && params.source !== 'live';
+      const isSessionLevelBackground =
+        method === 'cookies.get'
+        || method === 'cookies.export'
+        || (method === 'automation.saveBinary' && typeof params.url === 'string' && /^https?:\/\//i.test(params.url.trim()));
+      const isBackgroundTask = Boolean(task.background && typeof (browser as any).withTargetProfile === 'function');
       if (method === 'profiles.switch') {
         if (params.profileId !== task.profileId) throw new RpcError('TASK_PROFILE_MISMATCH', 'Profil tujuan bukan milik tugas ini.');
-      } else if (profiles.activeProfileId !== task.profileId) {
-        throw new RpcError('TASK_PROFILE_MISMATCH', 'Profil task belum aktif di jendela browser. Panggil browser_switch_profile { taskId, profileId } dulu, lalu ulangi perintah.');
+      } else if (profiles.activeProfileId !== task.profileId && !isBackgroundFetchRead && !isSessionLevelBackground && !isBackgroundTask) {
+        const hint = method === 'automation.readText'
+          ? 'Profil task belum aktif di jendela browser. Berikan parameter url dengan source: "fetch" (atau "auto") untuk membaca di latar belakang, mulai task dengan background: true untuk DOM live tanpa menggeser jendela, atau panggil browser_switch_profile { taskId, profileId }.'
+          : 'Profil task belum aktif di jendela browser. Untuk menjalankan JavaScript/navigasi/otomasi di profil ini tanpa menggeser jendela pengguna, mulai task dengan browser_start_task { profileId, background: true }. Untuk membaca teks ringan tanpa JS, gunakan browser_read_text { taskId, url, source: "fetch" }. Atau panggil browser_switch_profile { taskId, profileId } (dengan restoreProfileOnComplete: true saat mulai task).';
+        throw new RpcError('TASK_PROFILE_MISMATCH', hint);
+      }
+      if (isBackgroundTask && profiles.activeProfileId !== task.profileId) {
+        scopedProfileId = task.profileId;
       }
       signal = AbortSignal.any([requestSignal, tasks.signal(taskId)]);
     }
     signal.throwIfAborted();
     this.browserBusy = true;
-    const work = runBrowserAction(this.config, method, params, signal);
+    const work = scopedProfileId && typeof (browser as any).withTargetProfile === 'function'
+      ? (browser as any).withTargetProfile(scopedProfileId, () => runBrowserAction(this.config, method, params, signal))
+      : runBrowserAction(this.config, method, params, signal);
     // Keep the gate until a dispatched action actually settles. Cancellation
     // cannot undo a click already delivered to a page.
     void work.finally(() => { this.browserBusy = false; }).catch(() => {});

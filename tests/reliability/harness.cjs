@@ -10,6 +10,7 @@ const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio
 
 async function runReliabilitySuites(suites) {
   const fixture = readFileSync(path.join(__dirname, '../fixtures/automation-reliability.html'), 'utf8');
+  const drawFixture = readFileSync(path.join(__dirname, '../fixtures/draw-and-dialog.html'), 'utf8');
   const server = createServer((req, res) => {
     const pathname = req.url.split('?')[0];
     if (pathname === '/api/slow') {
@@ -26,6 +27,7 @@ async function runReliabilitySuites(suites) {
       return;
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (pathname === '/draw') { res.end(drawFixture); return; }
     res.end(pathname === '/colors' ? '<!doctype html><html style="background:rgb(255,0,0);height:100%"><body style="margin:0"></body></html>' : fixture);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

@@ -41,7 +41,13 @@ export function checkPageChallenge(): ChallengeDetectionResult {
     return null;
   };
   const title = (document.title || '').toLowerCase();
-  const bodyText = (document.body ? (document.body.innerText || document.body.textContent || '') : '').toLowerCase();
+  let cachedBodyText: string | null = null;
+  const getBodyText = (): string => {
+    if (cachedBodyText === null) {
+      cachedBodyText = (document.body ? (document.body.textContent || '') : '').slice(0, 25000).toLowerCase();
+    }
+    return cachedBodyText;
+  };
 
   // 1. TikTok / ByteDance SecSDK CAPTCHA (puzzle slider, rotate, select 2 objects)
   const tiktokCaptchaElem = findShown(
@@ -56,16 +62,19 @@ export function checkPageChallenge(): ChallengeDetectionResult {
     'iframe[src*="falcon/captcha_wrapper"], iframe[src*="bytedance.com/secsdk"]'
   );
 
-  const hasTiktokChallengeText =
-    (bodyText.includes('verify to continue') || bodyText.includes('verifikasi untuk melanjutkan')) ||
-    (bodyText.includes('drag the slider') || bodyText.includes('tarik penggeser') || bodyText.includes('geser slider')) ||
-    (bodyText.includes('select 2 objects that are the same shape') || bodyText.includes('pilih 2 objek berbentuk sama') || bodyText.includes('pilih 2 objek')) ||
-    (bodyText.includes('rotate the shapes') || bodyText.includes('putar bentuk') || bodyText.includes('putar gambar')) ||
-    (bodyText.includes('fit the puzzle') || bodyText.includes('lengkapi teka-teki'));
-
   const isTiktokHost = window.location.hostname.includes('tiktok.com');
+  const hasTiktokChallengeText = isTiktokHost && (() => {
+    const bt = getBodyText();
+    return (
+      bt.includes('verify to continue') || bt.includes('verifikasi untuk melanjutkan') ||
+      bt.includes('drag the slider') || bt.includes('tarik penggeser') || bt.includes('geser slider') ||
+      bt.includes('select 2 objects that are the same shape') || bt.includes('pilih 2 objek berbentuk sama') || bt.includes('pilih 2 objek') ||
+      bt.includes('rotate the shapes') || bt.includes('putar bentuk') || bt.includes('putar gambar') ||
+      bt.includes('fit the puzzle') || bt.includes('lengkapi teka-teki')
+    );
+  })();
 
-  if (tiktokCaptchaElem || tiktokIframe || (isTiktokHost && hasTiktokChallengeText)) {
+  if (tiktokCaptchaElem || tiktokIframe || hasTiktokChallengeText) {
     return {
       detected: true,
       provider: 'tiktok_captcha',
@@ -78,7 +87,7 @@ export function checkPageChallenge(): ChallengeDetectionResult {
     title.includes('just a moment...') ||
     title.includes('attention required! | cloudflare') ||
     findShown('#challenge-running, #challenge-stage, #cf-challenge-running, #challenge-body-text') ||
-    (bodyText.includes('checking your browser before accessing') && bodyText.includes('cloudflare'))
+    (getBodyText().includes('checking your browser before accessing') && getBodyText().includes('cloudflare'))
   ) {
     return {
       detected: true,
@@ -161,7 +170,7 @@ export function checkPageChallenge(): ChallengeDetectionResult {
 
   // 9. AWS WAF CAPTCHA
   const awswaf = findShown('#aws-waf-captcha, iframe[src*="awswaf"]');
-  if (awswaf || (bodyText.includes('aws waf') && bodyText.includes('captcha'))) {
+  if (awswaf || (getBodyText().includes('aws waf') && getBodyText().includes('captcha'))) {
     return {
       detected: true,
       provider: 'aws_waf',

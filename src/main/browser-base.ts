@@ -11,23 +11,43 @@ import { execWithTimeout } from './page-exec';
 
 export interface ExpectCondition { selector?: string; text?: string; url?: string; timeoutMs?: number }
 export interface TabEntry { state: BrowserTab; view: WebContentsView | null; profileId: string }
+export interface InitScriptEntry {
+  id: string;
+  profileId: string;
+  name?: string;
+  script: string;
+  urlPattern?: string;
+  createdAt: number;
+  cdpIdentifiers: Map<number, string>;
+}
 
 /** Tab registry, profile switching, layout and certificate prompts (base of BrowserManager). */
 export abstract class BrowserBase {
   protected readonly tabs = new Map<string, TabEntry>();
   protected readonly popups = new Map<string, Set<BrowserWindow>>();
   protected activeTabId = '';
+  protected executionProfileId: string | null = null;
   protected bounds: ViewBounds = { x: 0, y: 124, width: 900, height: 600 };
   protected readonly activeTabs = new Map<string, string>();
+  protected readonly initScripts = new Map<string, InitScriptEntry>();
   protected disposed = false;
   protected readonly consoleMonitor = new ConsoleMonitor();
   protected network: NetworkIntelligence = new NetworkIntelligence();
   protected readonly healer = new SelectorHealer();
   protected readonly checkpoints = new Map<string, { url: string; timestamp: number; fields: any[] }>();
+  protected readonly virtualMousePositions = new Map<string, { x: number; y: number }>();
+  /** Asked at dialog time who answers a JavaScript dialog on this profile ('manual' = the person). */
+  protected dialogPolicyResolver: (profileId: string) => 'accept' | 'dismiss' | 'manual' = () => 'dismiss';
+
+  setDialogPolicyResolver(resolver: (profileId: string) => 'accept' | 'dismiss' | 'manual'): void {
+    this.dialogPolicyResolver = resolver;
+  }
 
   constructor(protected readonly window: BrowserWindow, protected readonly publish: (state: BrowserState) => void,
       protected readonly profiles: ProfileManager, protected readonly sessions: SessionManager) {
     this.sessions.onCertificatePrompt(prompt => this.handleCertificatePrompt(prompt));
+    this.window.on('minimize', () => this.layout());
+    this.window.on('restore', () => this.layout());
     this.newTab();
   }
 
@@ -73,10 +93,14 @@ export abstract class BrowserBase {
     }
   }
 
-  snapshot(): BrowserState {
+  snapshot(profileId?: string): BrowserState {
+    const targetProfileId = profileId || this.profiles.activeProfileId;
+    const targetActiveTabId = profileId && profileId !== this.profiles.activeProfileId
+      ? (this.activeTabs.get(profileId) || [...this.tabs.values()].find(tab => tab.profileId === profileId)?.state.id || '')
+      : this.activeTabId;
     return {
-      tabs: [...this.tabs.values()].filter(tab => tab.profileId === this.profiles.activeProfileId).map(tab => ({ ...tab.state })),
-      activeTabId: this.activeTabId,
+      tabs: [...this.tabs.values()].filter(tab => tab.profileId === targetProfileId).map(tab => ({ ...tab.state })),
+      activeTabId: targetActiveTabId,
       profiles: this.profiles.listProfiles().map(p => ({
         ...p,
         loggedInServices: this.sessions.getCachedLoggedInServices(p.id),
@@ -93,25 +117,72 @@ export abstract class BrowserBase {
     if (!this.disposed) this.publish(this.snapshot());
   }
 
+  protected currentProfileId(): string {
+    return this.executionProfileId ?? this.profiles.activeProfileId;
+  }
+
+  protected ensureTabForProfile(profileId: string): TabEntry {
+    const existingActiveId = this.activeTabs.get(profileId);
+    if (existingActiveId) {
+      const found = this.tabs.get(existingActiveId);
+      if (found && found.profileId === profileId) return found;
+    }
+    const existingAny = [...this.tabs.values()].find(entry => entry.profileId === profileId);
+    if (existingAny) {
+      this.activeTabs.set(profileId, existingAny.state.id);
+      return existingAny;
+    }
+    this.newTab(profileId);
+    const createdId = this.activeTabs.get(profileId)!;
+    return this.tabs.get(createdId)!;
+  }
+
+  /**
+   * Scopes live browser operations (tabs, navigation, JS evaluate, screenshots, network, etc.)
+   * to a target profile without switching the user's visible window profile.
+   */
+  async withTargetProfile<T>(profileId: string, fn: () => Promise<T> | T): Promise<T> {
+    this.profiles.requireProfile(profileId);
+    const prev = this.executionProfileId;
+    this.executionProfileId = profileId;
+    try {
+      return await fn();
+    } finally {
+      this.executionProfileId = prev;
+    }
+  }
+
   protected active(): TabEntry {
+    const targetProfileId = this.currentProfileId();
+    if (targetProfileId !== this.profiles.activeProfileId) {
+      return this.ensureTabForProfile(targetProfileId);
+    }
     const tab = this.tabs.get(this.activeTabId);
     if (!tab) throw new Error('Tab tidak ditemukan.');
     return tab;
   }
 
-  newTab(): void {
+  protected currentTabId(): string {
+    return this.active().state.id;
+  }
+
+  newTab(profileId?: string): void {
     if (this.tabs.size >= 30) throw new Error('Maksimal 30 tab. Tutup satu tab terlebih dahulu.');
+    const targetProfileId = profileId ?? this.currentProfileId();
     const id = randomUUID();
-    this.tabs.set(id, { state: { id, title: 'Tab baru', url: '', loading: false, canGoBack: false, canGoForward: false, error: null }, view: null, profileId: this.profiles.activeProfileId });
-    this.activeTabId = id;
-    this.activeTabs.set(this.profiles.activeProfileId, id);
+    this.tabs.set(id, { state: { id, title: 'Tab baru', url: '', loading: false, canGoBack: false, canGoForward: false, error: null }, view: null, profileId: targetProfileId });
+    if (targetProfileId === this.profiles.activeProfileId) {
+      this.activeTabId = id;
+    }
+    this.activeTabs.set(targetProfileId, id);
     this.layout();
     this.emit();
   }
 
   protected closeTab(id: string): void {
+    const targetProfileId = this.currentProfileId();
     const tab = this.tabs.get(id);
-    if (!tab || tab.profileId !== this.profiles.activeProfileId) throw new Error('Tab tidak ditemukan di profil aktif.');
+    if (!tab || tab.profileId !== targetProfileId) throw new Error('Tab tidak ditemukan di profil aktif.');
     const ids = [...this.tabs.values()].filter(entry => entry.profileId === tab.profileId).map(entry => entry.state.id);
     const index = ids.indexOf(id);
     this.tabs.delete(id);
@@ -126,9 +197,14 @@ export abstract class BrowserBase {
       this.window.contentView.removeChildView(tab.view);
       tab.view.webContents.close();
     }
-    if (ids.length === 1) { this.newTab(); return; }
-    if (this.activeTabId === id) this.activeTabId = ids[index + 1] ?? ids[index - 1]!;
-    this.activeTabs.set(this.profiles.activeProfileId, this.activeTabId);
+    if (ids.length === 1) { this.newTab(targetProfileId); return; }
+    const nextTabId = ids[index + 1] ?? ids[index - 1]!;
+    if (this.activeTabs.get(targetProfileId) === id) {
+      this.activeTabs.set(targetProfileId, nextTabId);
+    }
+    if (targetProfileId === this.profiles.activeProfileId && this.activeTabId === id) {
+      this.activeTabId = nextTabId;
+    }
     this.layout();
     this.emit();
   }
@@ -137,11 +213,15 @@ export abstract class BrowserBase {
     switch (command.action) {
       case 'new-tab': this.newTab(); this.focusAddress(); return;
       case 'close-tab': this.closeTab(command.tabId); return;
-      case 'switch-tab':
-        if (this.tabs.get(command.tabId)?.profileId !== this.profiles.activeProfileId) throw new Error('Tab tidak ditemukan di profil aktif.');
-        this.activeTabId = command.tabId;
-        this.activeTabs.set(this.profiles.activeProfileId, command.tabId);
+      case 'switch-tab': {
+        const targetProfileId = this.currentProfileId();
+        if (this.tabs.get(command.tabId)?.profileId !== targetProfileId) throw new Error('Tab tidak ditemukan di profil aktif.');
+        if (targetProfileId === this.profiles.activeProfileId) {
+          this.activeTabId = command.tabId;
+        }
+        this.activeTabs.set(targetProfileId, command.tabId);
         this.layout(); this.emit(); return;
+      }
       case 'navigate': this.navigate(command.input); return;
       case 'certificate-response': this.respondToCertificatePrompt(command.allow); return;
       case 'home': this.newTab(); this.focusAddress(); return;
@@ -223,7 +303,7 @@ export abstract class BrowserBase {
       for (const popup of popupSet) {
         if (!popup.isDestroyed()) {
           if (isCurrent) {
-            if (!popup.isVisible()) popup.show();
+            if (!popup.isVisible()) popup.showInactive();
           } else {
             if (popup.isVisible()) popup.hide();
           }
@@ -250,6 +330,9 @@ export abstract class BrowserBase {
       }
     }
     this.activeTabs.delete(id);
+    for (const [scriptId, entry] of this.initScripts) {
+      if (entry.profileId === id) this.initScripts.delete(scriptId);
+    }
     // Keep valid visible state even if clearing or metadata persistence fails.
     if (this.profiles.activeProfileId === id) this.switchProfile('default');
     await this.sessions.clearProfile(id);
@@ -283,7 +366,12 @@ export abstract class BrowserBase {
   /** Pushes fresh state to the UI after a setting changed outside a browser action. */
   emitState(): void { this.emit(); }
 
-  setBounds(bounds: ViewBounds): void { this.bounds = bounds; this.layout(); }
+  setBounds(bounds: ViewBounds): void {
+    if (bounds.width > 0 && bounds.height > 0) {
+      this.bounds = bounds;
+    }
+    this.layout();
+  }
 
   /** Web pages are native views drawn above the app UI; hide them while a UI dialog is open. */
   protected overlayOpen = false;
@@ -293,14 +381,60 @@ export abstract class BrowserBase {
     this.layout();
   }
 
+  restoreWindowIfMinimized(): void {
+    if (this.window.isDestroyed()) return;
+    if (this.window.isMinimized()) {
+      this.window.restore();
+    }
+    if (!this.window.isVisible()) {
+      this.window.showInactive();
+    }
+    this.layout();
+  }
+
+  getWindowState(): 'normal' | 'minimized' | 'hidden' {
+    if (this.window.isDestroyed() || !this.window.isVisible()) return 'hidden';
+    if (this.window.isMinimized()) return 'minimized';
+    return 'normal';
+  }
+
+  getViewportSize(): { width: number; height: number } {
+    return {
+      width: Math.max(1, this.bounds.width || 900),
+      height: Math.max(1, this.bounds.height || 600),
+    };
+  }
+
   layout(): void {
-    const [width = 0, height = 0] = this.window.getContentSize();
+    if (this.window.isDestroyed()) return;
+    const isMinimized = this.window.isMinimized();
+    const isHidden = !this.window.isVisible();
+    const [rawWidth = 0, rawHeight = 0] = this.window.getContentSize();
+    const fallbackWidth = Math.max(this.bounds.x + this.bounds.width, 900);
+    const fallbackHeight = Math.max(this.bounds.y + this.bounds.height, 600);
+    const width = isMinimized || isHidden || rawWidth <= 0 ? fallbackWidth : rawWidth;
+    const height = isMinimized || isHidden || rawHeight <= 0 ? fallbackHeight : rawHeight;
     const x = Math.min(this.bounds.x, width);
     const y = Math.min(this.bounds.y, height);
+    const viewWidth = Math.max(1, Math.min(this.bounds.width || 900, width - x));
+    const viewHeight = Math.max(1, Math.min(this.bounds.height || 600, height - y));
     for (const [id, tab] of this.tabs) {
       if (!tab.view) continue;
-      tab.view.setBounds({ x, y, width: Math.max(0, Math.min(this.bounds.width, width - x)), height: Math.max(0, Math.min(this.bounds.height, height - y)) });
+      tab.view.setBounds({ x, y, width: viewWidth, height: viewHeight });
       tab.view.setVisible(id === this.activeTabId && tab.profileId === this.profiles.activeProfileId && !tab.state.error && !this.overlayOpen);
+      const wc = tab.view.webContents;
+      if (!wc.isDestroyed() && wc.debugger.isAttached()) {
+        if (isMinimized || isHidden || rawWidth <= 0 || rawHeight <= 0) {
+          void wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
+            width: viewWidth,
+            height: viewHeight,
+            deviceScaleFactor: 1,
+            mobile: false,
+          }).catch(() => {});
+        } else {
+          void wc.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {});
+        }
+      }
     }
   }
 

@@ -12,7 +12,11 @@ export function restartApp(): void {
   const startScript = path.join(app.getAppPath(), 'scripts/start.cjs');
   if (app.isPackaged || !existsSync(startScript)) { app.relaunch(); app.quit(); return; }
   const env: NodeJS.ProcessEnv = { ...process.env, ELECTRON_RUN_AS_NODE: '1', HERO_WAIT_FOR_PID: String(process.pid) };
-  const child = spawn(process.execPath, [startScript, ...process.argv.slice(2)], {
+  const forwardedArgs = process.argv.slice(2);
+  if (!forwardedArgs.some(a => a === '--background' || a === '--headless' || a === '--quiet')) {
+    forwardedArgs.push('--background');
+  }
+  const child = spawn(process.execPath, [startScript, ...forwardedArgs], {
     cwd: app.getAppPath(), detached: true, stdio: 'ignore', windowsHide: true, env,
   });
   child.on('error', () => { app.relaunch(); app.quit(); });

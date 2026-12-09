@@ -25,7 +25,7 @@ export function extractRepeatedItems(options: { elementId?: number; selector?: s
   for (let n: Element | null = start; n && n !== document.body; n = n.parentElement) if (scrollable(n)) { root = n; break; }
 
   const signature = (el: Element) => el.tagName + '.' + [...el.classList].filter(c => !/active|selected|hover|focus/i.test(c)).sort().join('.');
-  const textOf = (el: Element) => ((el as HTMLElement).innerText || '').trim();
+  const textOf = (el: Element) => (el.textContent || '').trim();
   let best: { parent: Element; children: Element[]; score: number } | null = null;
   for (const parent of [root, ...root.querySelectorAll('*')]) {
     if (parent.children.length < 3) continue;

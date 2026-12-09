@@ -62,7 +62,8 @@ export class ProfileManager {
       if (p.sharedWith !== undefined && (typeof p.sharedWith !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(p.sharedWith))) throw new Error('Invalid shared profile');
       return { id: p.id, name, createdAt: p.createdAt, ...(typeof p.sharedWith === 'string' ? { sharedWith: p.sharedWith } : {}),
         ...(typeof p.stealth === 'boolean' ? { stealth: p.stealth } : {}),
-        ...(typeof p.persistSessionCookies === 'boolean' ? { persistSessionCookies: p.persistSessionCookies } : {}) };
+        ...(typeof p.persistSessionCookies === 'boolean' ? { persistSessionCookies: p.persistSessionCookies } : {}),
+        ...(typeof p.readOnly === 'boolean' ? { readOnly: p.readOnly } : {}) };
     });
     if (!ids.has('default') || typeof data.activeProfileId !== 'string' || !ids.has(data.activeProfileId)) throw new Error('Invalid');
     for (const profile of profiles) {
@@ -133,6 +134,14 @@ export class ProfileManager {
     return this.requireProfile(id);
   }
   isPersistSessionCookies(id: string): boolean { return this.getProfile(id)?.persistSessionCookies !== false; }
+  setReadOnly(id: string, enabled: boolean): BrowserProfile {
+    this.requireProfile(id);
+    const next = { ...this.store, profiles: this.store.profiles.map(p => (p.id === id ? { ...p, readOnly: enabled } : p)) };
+    this.persist(next);
+    this.store = next;
+    return this.requireProfile(id);
+  }
+  isReadOnly(id: string): boolean { return Boolean(this.getProfile(id)?.readOnly); }
   /** Picks "<base> (salinan)", "<base> (salinan 2)", ... that is not taken yet. */
   suggestCopyName(id: string): string {
     const base = this.requireProfile(id).name.slice(0, 28);

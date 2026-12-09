@@ -20,6 +20,7 @@ import { setupApplicationMenu } from './app-menu';
 import { handleCommand } from './ui-commands';
 import { registerDataIpc } from './data-ipc';
 import { restartApp } from './app-restart';
+import { createInterventionHandler, launchPresentation, shouldFocusOnSecondInstance } from './window-focus';
 
 // Separate the persistent release from the still-running Milestone 1 shell.
 // An explicit --user-data-dir is respected for isolated test runs.
@@ -136,7 +137,9 @@ registerDataIpc({
 });
 
 async function createWindow(): Promise<void> {
-  const isHeadless = app.commandLine.hasSwitch('headless') || process.argv.includes('--headless') || process.argv.includes('--quiet');
+  const presentation = launchPresentation(process.argv);
+  const isHeadless = presentation === 'hidden' || app.commandLine.hasSwitch('headless');
+  const isBackground = presentation === 'background' || app.commandLine.hasSwitch('background');
   const window = new BrowserWindow({
     width: 1440, height: 940, minWidth: 900, minHeight: 620,
     title: 'Hero Browser — Profil persisten', backgroundColor: '#111a2b', show: false, autoHideMenuBar: true,
@@ -150,25 +153,13 @@ async function createWindow(): Promise<void> {
     if (!window.isDestroyed()) window.webContents.send('browser:state-changed', { ...state, tasks: tasks.listTasks(), mcpStatus, engineUpdate: engineUpdater?.snapshot() });
   }, profiles, sessions);
   manager = browser;
-  tasks.setInterventionListener(req => {
-    if (!window.isDestroyed()) {
-      if (req) {
-        if (!window.isVisible()) window.show();
-        if (window.isMinimized()) window.restore();
-        window.setAlwaysOnTop(true, 'screen-saver');
-        window.focus();
-        window.moveTop();
-        window.flashFrame(true);
-      } else {
-        window.setAlwaysOnTop(false);
-      }
-      window.webContents.send('browser:human-intervention', req);
-    }
-  });
+  browser.setDialogPolicyResolver(profileId => tasks.getDialogPolicy(profileId));
+  tasks.setInterventionListener(createInterventionHandler(window));
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.webContents.on('will-attach-webview', event => event.preventDefault());
   window.on('resize', () => browser.layout());
+  window.on('restore', () => browser.layout());
   let savedForClose = false;
   let closing = false;
   window.on('close', event => {
@@ -196,24 +187,26 @@ async function createWindow(): Promise<void> {
     manager = null;
     mainWindow = null;
   });
-  window.once('ready-to-show', () => {
-    if (!isHeadless) {
-      window.show();
-      window.focus();
+  const presentWindow = () => {
+    if (isHeadless) return;
+    if (isBackground) {
+      if (!window.isVisible()) window.showInactive();
+      return;
     }
-  });
-  await window.loadFile(rendererPath);
-  if (!isHeadless && !window.isVisible()) {
-    window.show();
+    if (!window.isVisible()) window.show();
     window.focus();
-  }
+  };
+  window.once('ready-to-show', presentWindow);
+  await window.loadFile(rendererPath);
+  if (!isHeadless && !window.isVisible()) presentWindow();
 }
 
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, commandLine) => {
+    if (!shouldFocusOnSecondInstance(commandLine)) return;
     if (mainWindow?.isMinimized()) mainWindow.restore();
     mainWindow?.show();
     mainWindow?.focus();

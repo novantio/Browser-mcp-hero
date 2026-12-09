@@ -93,13 +93,13 @@ export class JobRunner {
   overview(): Record<string, unknown> {
     const jobs = this.listJobs();
     const recordsCount = Number(this.store.db.prepare('SELECT count(*) AS n FROM records').get()?.n ?? 0);
-    const datasets = this.store.list('dataset');
-    const recordings = this.store.list('recording');
+    const datasetsCount = this.store.count('dataset');
+    const recordingsCount = this.store.count('recording');
     return {
       jobs: jobs.length,
       records: recordsCount,
-      datasets: datasets.length,
-      recordings: recordings.length,
+      datasets: datasetsCount,
+      recordings: recordingsCount,
       activeJobs: jobs.filter(j => j.status === 'running').length,
       networkRequests: this.network.getRequests().length,
       reviewPending: this.reviewQueue.getStats().pending,

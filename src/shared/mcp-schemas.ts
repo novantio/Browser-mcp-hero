@@ -7,8 +7,22 @@ export const taskInput = { taskId: id };
 export const task = z.object({
   id, profileId: id, status: z.enum(['RUNNING', 'PAUSED', 'WAITING_FOR_HUMAN', 'RESUMING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   createdAt: z.number(), updatedAt: z.number(), ttlMs: z.number().optional(), retentionMs: z.number().optional(),
+  readOnly: z.boolean().optional(),
+  background: z.boolean().optional(),
+  restoreProfileOnComplete: z.boolean().optional(),
+  previousActiveProfileId: id.optional(),
+  dialogPolicy: z.enum(['accept', 'dismiss']).optional(),
+  recentActions: z.array(z.object({
+    timestamp: z.number(),
+    action: z.string(),
+    summary: z.string(),
+    status: z.string(),
+  }).strict()).optional(),
   pausedReason: z.enum(['manual', 'inactivity', 'preempted']).optional(), error: z.string().optional(),
   intervention: z.object({ reason: z.string(), message: z.string(), requestedAt: z.number() }).strict().optional(),
+  windowState: z.enum(['normal', 'minimized', 'hidden']).optional(),
+  viewport: z.object({ width: z.number(), height: z.number() }).strict().optional(),
+  warning: z.string().optional(),
 }).strict();
 export const socialAccount = z.object({
   platform: z.string(),
@@ -18,10 +32,37 @@ export const socialAccount = z.object({
 }).strict();
 
 export const profile = z.object({
-  id, name: z.string(), createdAt: z.number(), sharedWith: id.optional(), stealth: z.boolean().optional(), persistSessionCookies: z.boolean().optional(), lockOwner: id.nullable(),
+  id, name: z.string(), createdAt: z.number(), sharedWith: id.optional(), stealth: z.boolean().optional(), persistSessionCookies: z.boolean().optional(),
+  readOnly: z.boolean().optional(), lockOwner: id.nullable(),
   sessionProfileId: id, sharedProfiles: z.array(id), isActive: z.boolean(), isLocked: z.boolean(),
   loggedInServices: z.array(z.string()).optional(),
   socialAccounts: z.array(socialAccount).optional(),
+}).strict();
+
+export const overlayInfo = z.object({
+  tag: z.string(),
+  name: z.string().optional(),
+  bounds: z.object({
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number(),
+  }).strict().optional(),
+  closeButton: z.object({
+    elementId: z.number().int().min(1).optional(),
+    text: z.string().optional(),
+    selector: z.string().optional(),
+  }).strict().optional(),
+}).strict();
+
+export const dialogInfo = z.object({
+  opened: z.boolean(),
+  type: z.string().optional(),
+  message: z.string().optional(),
+  /** True when Hero answered the dialog itself (it always does, so scripts never hang). */
+  autoDismissed: z.boolean().optional(),
+  /** What Hero answered: 'accepted' pressed OK, 'dismissed' pressed Cancel. */
+  action: z.enum(['accepted', 'dismissed']).optional(),
 }).strict();
 
 export const tab = z.object({
@@ -40,6 +81,25 @@ export const actionResult = z.object({
   status: z.enum(['verified', 'unverified', 'not_executed']).optional(),
   detail: z.string().optional(),
   healed: z.boolean().optional(),
+  clicked: z.number().int().min(1).optional(),
+  url: z.string().optional(),
+  urlChanged: z.object({ from: z.string(), to: z.string() }).strict().optional(),
+  layoutStable: z.boolean().optional(),
+  hitTarget: z.object({
+    tag: z.string(),
+    id: z.string().optional(),
+    role: z.string().optional(),
+    name: z.string().optional(),
+    elementId: z.number().int().min(1).optional(),
+    matchedTarget: z.boolean().optional(),
+  }).strict().optional(),
+  dialog: dialogInfo.optional(),
+  domChanges: z.object({
+    added: z.number().int(),
+    removed: z.number().int(),
+    textDelta: z.string().optional(),
+  }).strict().optional(),
+  overlays: z.array(overlayInfo).optional(),
 }).strict();
 export const observedElement = z.object({
   id: z.number().int().min(1),
@@ -55,11 +115,21 @@ export const observedElement = z.object({
   selected: z.string().optional(),
   href: z.string().optional(),
   context: z.string().optional(),
+  bounds: z.object({
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number(),
+  }).strict().optional(),
 }).strict();
 export const observeResult = z.object({
   url: z.string(),
   title: z.string(),
   loading: z.boolean(),
+  viewport: z.object({ width: z.number(), height: z.number() }).strict().optional(),
+  scroll: z.object({ x: z.number(), y: z.number() }).strict().optional(),
+  totalElements: z.number().int().optional(),
+  overlays: z.array(overlayInfo).optional(),
   elements: z.array(observedElement).optional(),
   text: z.string(),
 }).strict();
@@ -103,6 +173,62 @@ export const networkActivityResult = z.object({
     inflightCount: z.number().int(),
     failedCount: z.number().int(),
   }).strict(),
+}).strict();
+export const networkRequestDetailEntry = z.object({
+  id: z.string(),
+  requestId: z.string(),
+  url: z.string(),
+  method: z.string(),
+  status: z.number().int(),
+  mimeType: z.string(),
+  resourceType: z.string().optional(),
+  encodedDataLength: z.number().optional(),
+  timestamp: z.number(),
+  durationMs: z.number(),
+  requestHeaders: z.record(z.string(), z.string()).optional(),
+  responseHeaders: z.record(z.string(), z.string()).optional(),
+  postData: z.string().optional(),
+  body: z.string().optional(),
+  jsonBody: z.unknown().optional(),
+}).strict();
+export const readNetworkRequestsResult = z.object({
+  requests: z.array(networkRequestDetailEntry),
+  totalRecorded: z.number().int(),
+  returnedCount: z.number().int(),
+  inflightCount: z.number().int(),
+  cleared: z.boolean().optional(),
+}).strict();
+export const addInitScriptResult = z.object({
+  ok: z.literal(true),
+  scriptId: z.string(),
+  name: z.string().optional(),
+  urlPattern: z.string().optional(),
+  activeCount: z.number().int(),
+}).strict();
+export const initScriptSummary = z.object({
+  scriptId: z.string(),
+  name: z.string().optional(),
+  urlPattern: z.string().optional(),
+  preview: z.string(),
+  createdAt: z.number(),
+}).strict();
+export const listInitScriptsResult = z.object({
+  scripts: z.array(initScriptSummary),
+  count: z.number().int(),
+}).strict();
+export const removeInitScriptResult = z.object({
+  ok: z.literal(true),
+  removed: z.number().int(),
+  activeCount: z.number().int(),
+}).strict();
+export const saveBinaryResult = z.object({
+  ok: z.literal(true),
+  source: z.enum(['url', 'expression', 'network']),
+  filePath: z.string(),
+  fileName: z.string(),
+  sizeBytes: z.number().int().min(0),
+  mimeType: z.string(),
+  sha256: z.string(),
 }).strict();
 export const formField = z.object({
   name: z.string(),
@@ -273,6 +399,14 @@ export const actResult = z.object({
   message: z.string(),
   status: z.string().optional(),
   resumeToken: id.optional(),
+  urlChanged: z.object({ from: z.string(), to: z.string() }).strict().optional(),
+  domChanges: z.object({
+    added: z.number().int(),
+    removed: z.number().int(),
+    textDelta: z.string().optional(),
+  }).strict().optional(),
+  overlays: z.array(overlayInfo).optional(),
+  dialog: dialogInfo.optional(),
 }).strict();
 
 export const profileLoginSummary = z.object({
@@ -292,9 +426,11 @@ export const cookieEntry = z.object({
   name: z.string(),
   value: z.string(),
   domain: z.string().optional(),
+  hostOnly: z.boolean().optional(),
   path: z.string().optional(),
   secure: z.boolean().optional(),
   httpOnly: z.boolean().optional(),
+  session: z.boolean().optional(),
   sameSite: z.string().optional(),
   expirationDate: z.number().optional(),
 }).strict();
@@ -302,6 +438,14 @@ export const cookieEntry = z.object({
 export const getCookiesResult = z.object({
   cookies: z.array(cookieEntry),
   count: z.number().int(),
+}).strict();
+
+export const exportCookiesResult = z.object({
+  ok: z.literal(true),
+  format: z.enum(['netscape', 'json']),
+  count: z.number().int(),
+  filePath: z.string().optional(),
+  content: z.string().optional(),
 }).strict();
 
 export const setCookieResult = z.object({
@@ -322,10 +466,131 @@ export const setStorageResult = z.object({
   type: z.enum(['local', 'session']),
 }).strict();
 
+export const screenshotObjectResult = z.object({
+  base64: z.string().optional(),
+  dataUrl: z.string().optional(),
+  mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+  format: z.enum(['png', 'jpeg', 'webp']),
+  width: z.number().int().min(1),
+  height: z.number().int().min(1),
+  viewport: z.object({ width: z.number(), height: z.number() }).strict().optional(),
+  scroll: z.object({ x: z.number(), y: z.number() }).strict().optional(),
+  scale: z.number().optional(),
+  grid: z.boolean().optional(),
+  gridSize: z.number().int().optional(),
+  diff: z.object({
+    changedPercent: z.number(),
+    changedPixels: z.number().int(),
+    boundingBox: z.object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number(),
+      height: z.number(),
+    }).strict().optional(),
+    summary: z.string(),
+  }).strict().optional(),
+}).strict();
+
+export const screenshotResult = z.union([z.string(), screenshotObjectResult]);
+
 export const dragAndDropResult = z.object({
   ok: z.literal(true),
   from: z.object({ x: z.number(), y: z.number() }).strict(),
   to: z.object({ x: z.number(), y: z.number() }).strict(),
+}).strict();
+
+export const crossedElementInfo = z.object({
+  tag: z.string(),
+  id: z.string().optional(),
+  role: z.string().optional(),
+  name: z.string().optional(),
+  elementId: z.number().int().min(1).optional(),
+  x: z.number(),
+  y: z.number(),
+}).strict();
+
+export const mouseMoveResult = z.object({
+  ok: z.literal(true),
+  from: z.object({ x: z.number(), y: z.number() }).strict(),
+  to: z.object({ x: z.number(), y: z.number() }).strict(),
+  points: z.number().int(),
+  steps: z.number().int(),
+  strokes: z.number().int().min(1).optional(),
+  drew: z.boolean(),
+  button: z.enum(['none', 'left', 'middle', 'right']),
+  virtual: z.literal(true),
+  layoutStable: z.boolean().optional(),
+  target: z.object({
+    tag: z.string(),
+    id: z.string().optional(),
+    role: z.string().optional(),
+    name: z.string().optional(),
+    elementId: z.number().int().min(1).optional(),
+    bounds: z.object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number(),
+      height: z.number(),
+    }).strict().optional(),
+  }).strict().optional(),
+  onCanvas: z.boolean().optional(),
+  canvasChanged: z.boolean().optional(),
+  nonCanvasTargets: z.array(z.object({
+    tag: z.string(),
+    name: z.string().optional(),
+    x: z.number(),
+    y: z.number(),
+  }).strict()).optional(),
+  crossedElements: z.array(crossedElementInfo).optional(),
+  overlays: z.array(overlayInfo).optional(),
+  dialog: dialogInfo.optional(),
+  warning: z.string().optional(),
+}).strict();
+
+export const drawPathResult = z.object({
+  ok: z.literal(true),
+  strokes: z.number().int().min(1),
+  /** How many of `strokes` are fill hatch lines (only with fill: true). */
+  fillStrokes: z.number().int().min(1).optional(),
+  points: z.number().int().min(1),
+  steps: z.number().int().min(1),
+  /** from/to are viewport pixels, the same space click and screenshot use. */
+  from: z.object({ x: z.number(), y: z.number() }).strict(),
+  to: z.object({ x: z.number(), y: z.number() }).strict(),
+  coordinateSpace: z.literal('viewport').optional(),
+  /** from/to again, relative to the canvas top-left (the space the input was written in). */
+  fromCanvas: z.object({ x: z.number(), y: z.number() }).strict().optional(),
+  toCanvas: z.object({ x: z.number(), y: z.number() }).strict().optional(),
+  /** The tool, colour and brush width that were set before drawing. */
+  applied: z.object({
+    tool: z.string().optional(),
+    color: z.string().optional(),
+    lineWidth: z.number().optional(),
+  }).strict().optional(),
+  target: z.object({
+    tag: z.string(),
+    id: z.string().optional(),
+    role: z.string().optional(),
+    name: z.string().optional(),
+    elementId: z.number().int().min(1).optional(),
+    bounds: z.object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number(),
+      height: z.number(),
+    }).strict().optional(),
+  }).strict().optional(),
+  onCanvas: z.boolean().optional(),
+  canvasChanged: z.boolean().optional(),
+  nonCanvasTargets: z.array(z.object({
+    tag: z.string(),
+    name: z.string().optional(),
+    x: z.number(),
+    y: z.number(),
+  }).strict()).optional(),
+  crossedElements: z.array(crossedElementInfo).optional(),
+  overlays: z.array(overlayInfo).optional(),
+  warning: z.string().optional(),
 }).strict();
 
 export const selected = z.object({ activeProfileId: id }).strict();

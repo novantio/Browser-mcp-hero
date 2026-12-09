@@ -6,7 +6,41 @@ import type { BridgeConfig } from './mcp-bridge';
 export async function runBrowserAction(config: BridgeConfig, method: string, p: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
   const { browser, profiles, tasks } = config;
   const taskId = String(p.taskId || '');
-  const tabs = () => browser.snapshot().tabs.map(tab => ({
+  const taskObj = taskId ? tasks.getTask(taskId) : null;
+  const isReadOnly = Boolean(
+    taskObj?.readOnly ||
+    (taskObj ? profiles.isReadOnly(taskObj.profileId) : profiles.isReadOnly(profiles.activeProfileId))
+  );
+  const isMutatingMouseMove = method === 'automation.mouseMove' && (
+    Boolean(p.draw) ||
+    (Array.isArray(p.strokes) && p.strokes.length > 0) ||
+    (typeof p.button === 'string' && p.button !== 'none')
+  );
+  const MUTATING_METHODS = new Set([
+    'automation.click',
+    'automation.type',
+    'automation.selectOption',
+    'automation.check',
+    'automation.fillForm',
+    'automation.pressKey',
+    'automation.act',
+    'automation.uploadFile',
+    'automation.evaluate',
+    'automation.addInitScript',
+    'automation.dragAndDrop',
+    'automation.drawPath',
+    'cookies.set',
+    'storage.set',
+  ]);
+  if (isReadOnly && (MUTATING_METHODS.has(method) || isMutatingMouseMove)) {
+    throw new RpcError(
+      'PROFILE_READ_ONLY',
+      'Profil atau tugas ini dalam mode Hanya-Baca (readOnly). Aksi klik, ketik, gambar, evaluasi skrip, atau modifikasi data diblokir.'
+    );
+  }
+  const taskProfileId = taskObj?.profileId;
+  const currentSnap = () => typeof browser.snapshot === 'function' ? browser.snapshot(taskProfileId) : browser.snapshot();
+  const tabs = () => currentSnap().tabs.map(tab => ({
     ...tab,
     url: redactText(tab.url),
     error: tab.error ? 'Halaman gagal dimuat.' : null,
@@ -14,7 +48,7 @@ export async function runBrowserAction(config: BridgeConfig, method: string, p: 
   }));
 
   const tabId = String(p.tabId || '');
-  if (['tabs.close', 'tabs.switch'].includes(method) && !browser.snapshot().tabs.some(t => t.id === tabId))
+  if (['tabs.close', 'tabs.switch'].includes(method) && !currentSnap().tabs.some(t => t.id === tabId))
     throw new RpcError('TAB_NOT_FOUND', 'Tab tidak ada pada profil tugas.');
   switch (method) {
     case 'profiles.create': {
@@ -36,45 +70,124 @@ export async function runBrowserAction(config: BridgeConfig, method: string, p: 
     case 'tabs.close': browser.execute({ action: 'close-tab', tabId }); return tabs();
     case 'tabs.switch': browser.execute({ action: 'switch-tab', tabId }); return tabs();
     case 'tabs.navigate': {
+      if (p.restoreWindow === true && typeof (browser as any).restoreWindowIfMinimized === 'function') {
+        (browser as any).restoreWindowIfMinimized();
+      } else if (typeof (browser as any).layout === 'function') {
+        (browser as any).layout();
+      }
       const targetUrl = String(p.url);
       const resolvedUrl = typeof (browser as any).navigateToUrl === 'function'
         ? await (browser as any).navigateToUrl(targetUrl, signal)
         : (() => { browser.execute({ action: 'navigate', input: targetUrl }); return targetUrl; })();
-      const activeTab = browser.snapshot().tabs.find(t => t.id === browser.snapshot().activeTabId);
+      if (typeof (browser as any).layout === 'function') {
+        (browser as any).layout();
+      }
+      let layoutStable: boolean | undefined;
+      if (p.waitForStable && typeof (browser as any).waitForScrollSettle === 'function') {
+        layoutStable = await (browser as any).waitForScrollSettle(
+          browser.getActiveWebContents(),
+          { timeoutMs: 2500, requireIdleWhenStationary: true },
+          signal
+        );
+      }
+      const windowState = typeof (browser as any).getWindowState === 'function'
+        ? ((browser as any).getWindowState() as 'normal' | 'minimized' | 'hidden')
+        : undefined;
+      const viewport = typeof (browser as any).getViewportSize === 'function'
+        ? ((browser as any).getViewportSize() as { width: number; height: number })
+        : undefined;
+      const minHint = windowState === 'minimized'
+        ? 'Jendela Hero Browser sedang terminimalkan (viewport virtual dan screenshot tetap aktif di latar belakang; tidak perlu restoreWindow kecuali pengguna ingin melihat jendela).'
+        : undefined;
+      const snap = currentSnap();
+      const activeTab = snap.tabs.find(t => t.id === snap.activeTabId);
       const certWarning = activeTab?.certificateWarning ?? null;
       if (certWarning) {
         return {
           url: redactText(String(resolvedUrl)),
           status: 'certificate_warning',
           certificateWarning: { host: redactText(certWarning.host) },
+          ...(windowState && windowState !== 'normal' ? { windowState } : {}),
+          ...(viewport ? { viewport } : {}),
+          ...(layoutStable !== undefined ? { layoutStable } : {}),
           hint: 'Sertifikat TLS tidak valid. Setujui lewat UI Hero Browser untuk melanjutkan.',
         };
       }
       if (p.expect) {
         const verified = await browser.verifyCondition(browser.getActiveWebContents(), p.expect as any, signal);
-        return { url: redactText(String(resolvedUrl)), status: verified ? 'verified' : 'unverified' };
+        return {
+          url: redactText(String(resolvedUrl)),
+          status: verified ? 'verified' : 'unverified',
+          ...(windowState && windowState !== 'normal' ? { windowState } : {}),
+          ...(viewport ? { viewport } : {}),
+          ...(layoutStable !== undefined ? { layoutStable } : {}),
+          ...(minHint ? { hint: minHint } : {}),
+        };
       }
-      return { url: redactText(String(resolvedUrl)) };
+      return {
+        url: redactText(String(resolvedUrl)),
+        ...(windowState && windowState !== 'normal' ? { windowState } : {}),
+        ...(viewport ? { viewport } : {}),
+        ...(layoutStable !== undefined ? { layoutStable } : {}),
+        ...(minHint ? { hint: minHint } : {}),
+      };
     }
     case 'tabs.reload':
-      return await browser.reloadTab({ hard: p.hard as boolean | undefined, force: p.force as boolean | undefined }, signal);
+      return await browser.reloadTab({
+        hard: p.hard as boolean | undefined,
+        force: p.force as boolean | undefined,
+        clearStorage: p.clearStorage as boolean | undefined,
+        saveSnapshot: p.saveSnapshot as boolean | undefined,
+      }, signal);
     case 'tabs.back': browser.execute({ action: 'back' }); break;
     case 'tabs.forward': browser.execute({ action: 'forward' }); break;
     case 'automation.observe':
-      return await browser.observe({ maxLength: p.maxLength as number | undefined, format: p.format as 'text' | 'json' | 'both' | undefined });
+      return await browser.observe({
+        maxLength: p.maxLength as number | undefined,
+        format: p.format as 'text' | 'json' | 'both' | undefined,
+        region: p.region as { x: number; y: number; width: number; height: number } | undefined,
+        nearElementId: p.nearElementId as number | undefined,
+        nearSelector: p.nearSelector as string | undefined,
+        radius: p.radius as number | undefined,
+        roles: p.roles as string[] | undefined,
+        tags: p.tags as string[] | undefined,
+        query: p.query as string | undefined,
+        maxElements: p.maxElements as number | undefined,
+      });
     case 'browser.setMediaMode':
       return await browser.setMediaMode(p.mode as 'full' | 'no-video' | 'lite', { reload: p.reload as boolean | undefined }, signal);
     case 'automation.readText': {
+      const profileNotActive = Boolean(taskProfileId && taskProfileId !== profiles.activeProfileId);
+      const forceFetch = profileNotActive && !taskObj?.background;
       const page = await browser.readText({
-        url: p.url as string | undefined, source: p.source as 'auto' | 'fetch' | 'live' | undefined,
+        url: p.url as string | undefined,
+        source: forceFetch ? 'fetch' : (p.source as 'auto' | 'fetch' | 'live' | undefined),
+        profileId: taskProfileId,
         maxLength: p.maxLength as number | undefined, mainOnly: p.mainOnly as boolean | undefined, includeLinks: p.includeLinks as boolean | undefined,
       }, signal);
       return { ...page, url: redactText(page.url) };
     }
-    case 'automation.click':
-      if (Number(Boolean(p.selector)) + Number(Boolean(p.text)) + Number(p.elementId !== undefined) !== 1)
-        throw new RpcError('INVALID_INPUT', 'Berikan tepat satu target klik.');
-      return (await browser.click({ elementId: p.elementId as number | undefined, selector: p.selector as string | undefined, text: p.text as string | undefined, expect: p.expect as any }, signal)) || { ok: true };
+    case 'automation.click': {
+      const hasCoords = p.x !== undefined && p.y !== undefined;
+      const hasPartialCoords = (p.x !== undefined) !== (p.y !== undefined);
+      const domTargets = Number(Boolean(p.selector)) + Number(Boolean(p.text)) + Number(p.elementId !== undefined);
+      if (hasPartialCoords || (!hasCoords && domTargets !== 1) || (hasCoords && domTargets > 1)) {
+        throw new RpcError('INVALID_INPUT', 'Berikan tepat satu target klik (elementId, selector, text, atau koordinat x dan y).');
+      }
+      return (await browser.click({
+        elementId: p.elementId as number | undefined,
+        selector: p.selector as string | undefined,
+        text: p.text as string | undefined,
+        x: p.x as number | undefined,
+        y: p.y as number | undefined,
+        relative: p.relative as boolean | undefined,
+        waitForStable: p.waitForStable as boolean | undefined,
+        times: p.times as number | undefined,
+        repeat: p.repeat as number | undefined,
+        delayMs: p.delayMs as number | undefined,
+        expect: p.expect as any,
+      }, signal)) || { ok: true };
+    }
     case 'automation.type':
       if (Number(Boolean(p.selector)) + Number(p.elementId !== undefined) !== 1)
         throw new RpcError('INVALID_INPUT', 'Berikan tepat satu target ketik.');
@@ -131,6 +244,15 @@ export async function runBrowserAction(config: BridgeConfig, method: string, p: 
         elementId: p.elementId as number | undefined,
         selector: p.selector as string | undefined,
         region: p.region as { x: number; y: number; width: number; height: number } | undefined,
+        returnFormat: p.returnFormat as 'image' | 'base64' | 'dataUrl' | undefined,
+        imageFormat: p.imageFormat as 'png' | 'jpeg' | 'webp' | undefined,
+        quality: p.quality as number | undefined,
+        maxWidth: p.maxWidth as number | undefined,
+        scale: p.scale as number | undefined,
+        includeCursor: p.includeCursor as boolean | undefined,
+        grid: p.grid as boolean | undefined,
+        gridSize: p.gridSize as number | undefined,
+        compareWithPrevious: p.compareWithPrevious as boolean | undefined,
       });
     case 'automation.getConsoleLogs':
       return browser.getConsoleLogs({
@@ -144,10 +266,54 @@ export async function runBrowserAction(config: BridgeConfig, method: string, p: 
         onlyFailed: p.onlyFailed as boolean | undefined,
         limit: p.limit as number | undefined,
       });
+    case 'automation.readNetworkRequests':
+      return browser.readNetworkRequests({
+        urlPattern: p.urlPattern as string | undefined,
+        method: p.method as string | undefined,
+        resourceType: p.resourceType as string | undefined,
+        statusMin: p.statusMin as number | undefined,
+        statusMax: p.statusMax as number | undefined,
+        onlyFailed: p.onlyFailed as boolean | undefined,
+        limit: p.limit as number | undefined,
+        includeHeaders: p.includeHeaders as boolean | undefined,
+        includeBody: p.includeBody as boolean | undefined,
+        maxBodyLength: p.maxBodyLength as number | undefined,
+        redactUrls: p.redactUrls as boolean | undefined,
+        activeTabOnly: p.activeTabOnly as boolean | undefined,
+        clear: p.clear as boolean | undefined,
+      });
+    case 'automation.addInitScript':
+      return await browser.addInitScript({
+        script: String(p.script),
+        name: p.name as string | undefined,
+        urlPattern: p.urlPattern as string | undefined,
+        runOnCurrentPage: p.runOnCurrentPage as boolean | undefined,
+        profileId: taskProfileId,
+      });
+    case 'automation.listInitScripts':
+      return browser.listInitScripts(taskProfileId);
+    case 'automation.removeInitScript':
+      return await browser.removeInitScript({
+        scriptId: p.scriptId as string | undefined,
+        clearAll: p.clearAll as boolean | undefined,
+        profileId: taskProfileId,
+      });
+    case 'automation.saveBinary':
+      return await browser.saveBinary({
+        url: p.url as string | undefined,
+        expression: p.expression as string | undefined,
+        requestId: p.requestId as string | undefined,
+        filePath: p.filePath as string | undefined,
+        fileName: p.fileName as string | undefined,
+        headers: p.headers as Record<string, string> | undefined,
+        overwrite: p.overwrite as boolean | undefined,
+        timeoutMs: p.timeoutMs as number | undefined,
+        profileId: taskProfileId,
+      }, signal);
     case 'automation.waitFor': {
-      const primaryConditions = [p.ms, p.selector, p.text, p.networkIdle, p.expression].filter(v => v !== undefined && v !== false);
-      if (primaryConditions.length !== 1) {
-        throw new RpcError('INVALID_INPUT', 'Berikan tepat satu kondisi tunggu (ms, selector, text, networkIdle, atau expression).');
+      const primaryConditions = [p.ms, p.selector, p.text, p.networkIdle, p.layoutStable, p.scrollStable, p.expression].filter(v => v !== undefined && v !== false);
+      if (primaryConditions.length === 0) {
+        throw new RpcError('INVALID_INPUT', 'Berikan setidaknya satu kondisi tunggu (ms, selector, text, networkIdle, layoutStable, scrollStable, atau expression).');
       }
       if (p.state !== undefined && p.selector === undefined) {
         throw new RpcError('INVALID_INPUT', 'Parameter state hanya berlaku ketika selector ditentukan.');
@@ -158,6 +324,8 @@ export async function runBrowserAction(config: BridgeConfig, method: string, p: 
         text: p.text as string | undefined,
         state: p.state as 'visible' | 'hidden' | 'attached' | 'detached' | undefined,
         networkIdle: p.networkIdle ? Boolean(p.networkIdle) : undefined,
+        layoutStable: p.layoutStable ? Boolean(p.layoutStable) : undefined,
+        scrollStable: p.scrollStable ? Boolean(p.scrollStable) : undefined,
         expression: p.expression as string | undefined,
         timeoutMs: p.timeoutMs as number | undefined,
       }, signal);
@@ -176,7 +344,7 @@ export async function runBrowserAction(config: BridgeConfig, method: string, p: 
       // url lets the agent notice when the page changed under it (e.g. the human navigated).
       return { ...scrolled, url: redactText(scrolled.url) };
     }
-    case 'automation.evaluate': return await browser.evaluateSafe(String(p.script));
+    case 'automation.evaluate': return await browser.evaluateSafe(String(p.script), p.timeoutMs as number | undefined, signal);
     case 'browser.setVisibility': browser.setVisibility(Boolean(p.visible)); break;
     case 'automation.healSelector':
       return await browser.healSelector(
@@ -243,6 +411,20 @@ export async function runBrowserAction(config: BridgeConfig, method: string, p: 
         url: p.url as string | undefined,
         name: p.name as string | undefined,
         domain: p.domain as string | undefined,
+        all: p.all as boolean | undefined,
+        profileId: taskProfileId,
+      });
+    case 'cookies.export':
+      return await browser.exportCookies({
+        format: p.format as 'netscape' | 'json' | undefined,
+        url: p.url as string | undefined,
+        domain: p.domain as string | undefined,
+        domains: p.domains as string[] | undefined,
+        filePath: p.filePath as string | undefined,
+        includeContent: p.includeContent as boolean | undefined,
+        includeHttpOnlyPrefix: p.includeHttpOnlyPrefix as boolean | undefined,
+        overwrite: p.overwrite as boolean | undefined,
+        profileId: taskProfileId,
       });
     case 'cookies.set':
       return await browser.setCookie({
@@ -270,6 +452,10 @@ export async function runBrowserAction(config: BridgeConfig, method: string, p: 
       });
     case 'automation.dragAndDrop':
       return await browser.dragAndDrop(p as any, signal);
+    case 'automation.mouseMove':
+      return await browser.mouseMove(p as any, signal);
+    case 'automation.drawPath':
+      return await browser.drawPath(p as any, signal);
     default: throw new RpcError('UNKNOWN_METHOD', 'Metode tidak tersedia.');
   }
   return { ok: true };

@@ -38,7 +38,19 @@ export class TaskManager {
     if (!task) throw new RpcError('TASK_NOT_FOUND', 'Tugas tidak ditemukan.');
     return task;
   }
-  createTask(profileId: string, customId?: string, ttlSeconds = 600, retentionSeconds = 1800): AutomationTask {
+  createTask(
+    profileId: string,
+    customId?: string,
+    ttlSeconds = 600,
+    retentionSeconds = 1800,
+    options?: {
+      readOnly?: boolean;
+      background?: boolean;
+      restoreProfileOnComplete?: boolean;
+      previousActiveProfileId?: string;
+      dialogPolicy?: 'accept' | 'dismiss';
+    }
+  ): AutomationTask {
     const id = customId || randomUUID();
     if (this.tasks.has(id)) throw new RpcError('TASK_EXISTS', 'ID tugas sudah digunakan.');
     if (this.tasks.size >= 500) {
@@ -50,10 +62,40 @@ export class TaskManager {
     const now = Date.now();
     const ttlMs = ttlSeconds > 0 ? ttlSeconds * 1000 : 0;
     const retentionMs = retentionSeconds > 0 ? retentionSeconds * 1000 : (30 * 60 * 1000);
-    this.tasks.set(id, { id, profileId, status: 'RUNNING', createdAt: now, updatedAt: now, ttlMs, retentionMs });
+    const readOnly = options?.readOnly !== undefined ? Boolean(options.readOnly) : this.profiles.isReadOnly(profileId);
+    this.tasks.set(id, {
+      id,
+      profileId,
+      status: 'RUNNING',
+      createdAt: now,
+      updatedAt: now,
+      ttlMs,
+      retentionMs,
+      ...(readOnly ? { readOnly: true } : {}),
+      ...(options?.background ? { background: true } : {}),
+      ...(options?.restoreProfileOnComplete ? { restoreProfileOnComplete: true } : {}),
+      ...(options?.previousActiveProfileId ? { previousActiveProfileId: options.previousActiveProfileId } : {}),
+      ...(options?.dialogPolicy ? { dialogPolicy: options.dialogPolicy } : {}),
+      recentActions: [],
+    });
     this.controllers.set(id, new AbortController());
     this.publish();
     return this.getTask(id)!;
+  }
+  recordTaskAction(id: string, entry: { action: string; summary: string; status: string }): void {
+    const task = this.tasks.get(id);
+    if (!task) return;
+    if (!task.recentActions) task.recentActions = [];
+    task.recentActions.push({
+      timestamp: Date.now(),
+      action: entry.action,
+      summary: entry.summary.slice(0, 300),
+      status: entry.status,
+    });
+    if (task.recentActions.length > 50) {
+      task.recentActions.splice(0, task.recentActions.length - 50);
+    }
+    this.publish();
   }
   touchTask(id: string): void {
     const task = this.tasks.get(id);
@@ -123,6 +165,22 @@ export class TaskManager {
       // Profile might already be unlocked
     }
     this.publish();
+  }
+  /**
+   * Who answers a JavaScript dialog on this profile right now.
+   * - 'manual': no running task owns the profile (none, finished, paused, or waiting for a
+   *   person), so the dialog is for the person using the window, not for Hero to answer.
+   * - 'dismiss': a running task owns it. confirm() is cancelled so an agent action never
+   *   confirms a destructive question by itself. Read-only tasks and read-only profiles can
+   *   never opt out of this.
+   * - 'accept': the running task asked for dialogPolicy: 'accept'.
+   */
+  getDialogPolicy(profileId: string): 'accept' | 'dismiss' | 'manual' {
+    const owner = this.profiles.getLockOwner(profileId);
+    const task = owner ? this.tasks.get(owner) : undefined;
+    if (!task || task.status !== 'RUNNING') return 'manual';
+    if (task.readOnly || this.profiles.isReadOnly(profileId)) return 'dismiss';
+    return task.dialogPolicy ?? 'dismiss';
   }
   getTask(id: string): AutomationTask | null {
     const task = this.tasks.get(id);

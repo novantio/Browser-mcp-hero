@@ -9,7 +9,7 @@ import type { ExpectCondition } from './browser-base';
 
 /** High-level act(), uploads/downloads, checkpoints, healing and challenge detection. */
 export abstract class BrowserAutomation extends BrowserPage {
-  abstract waitFor(options: { ms?: number; selector?: string; text?: string; state?: 'visible' | 'hidden' | 'attached' | 'detached'; networkIdle?: boolean; expression?: string; timeoutMs?: number }, signal?: AbortSignal): Promise<boolean>;
+  abstract waitFor(options: { ms?: number; selector?: string; text?: string; state?: 'visible' | 'hidden' | 'attached' | 'detached'; networkIdle?: boolean; layoutStable?: boolean; scrollStable?: boolean; expression?: string; timeoutMs?: number }, signal?: AbortSignal): Promise<boolean>;
 
   async getState(): Promise<{
     activeTab: BrowserTab | null;
@@ -20,12 +20,14 @@ export abstract class BrowserAutomation extends BrowserPage {
     network: { inflightCount: number };
     console: { errorCount: number; warnCount: number };
   }> {
-    const tabSnap = this.snapshot();
-    const activeTab = tabSnap.tabs.find(t => t.id === this.activeTabId) || null;
+    const targetProfileId = this.currentProfileId();
+    const tabSnap = this.snapshot(targetProfileId);
+    const activeTabId = this.currentTabId();
+    const activeTab = tabSnap.tabs.find(t => t.id === activeTabId) || null;
     const activeProfile = {
-      id: this.profiles.activeProfileId,
-      name: this.profiles.getProfile(this.profiles.activeProfileId)?.name || 'Default',
-      isLocked: this.profiles.isLocked(this.profiles.activeProfileId),
+      id: targetProfileId,
+      name: this.profiles.getProfile(targetProfileId)?.name || 'Default',
+      isLocked: this.profiles.isLocked(targetProfileId),
     };
 
     let focusedElement: { elementId?: number; tag: string; role?: string; name?: string; id?: string } | null = null;
@@ -38,14 +40,14 @@ export abstract class BrowserAutomation extends BrowserPage {
       }
     } catch {}
 
-    const consoleLogs = this.consoleMonitor.getLogs({ tabId: this.activeTabId });
+    const consoleLogs = this.consoleMonitor.getLogs({ tabId: activeTabId });
     const inflightCount = this.network.getInflightCount();
 
     return {
       activeTab,
       tabs: tabSnap.tabs,
       activeProfile,
-      taskStatus: this.profiles.isLocked(this.profiles.activeProfileId) ? 'RUNNING' : 'IDLE',
+      taskStatus: this.profiles.isLocked(targetProfileId) ? 'RUNNING' : 'IDLE',
       focusedElement,
       network: { inflightCount },
       console: {
@@ -83,9 +85,7 @@ export abstract class BrowserAutomation extends BrowserPage {
       selector = 'input[type="file"]';
     }
 
-    if (!contents.debugger.isAttached()) {
-      try { contents.debugger.attach('1.3'); } catch {}
-    }
+    this.ensureDebuggerAndGuards(contents);
 
     const expr = `document.querySelector(${JSON.stringify(selector)})`;
     const evalRes = (await contents.debugger.sendCommand('Runtime.evaluate', { expression: expr })) as any;
@@ -306,6 +306,10 @@ export abstract class BrowserAutomation extends BrowserPage {
       healed: wasHealed || undefined,
       verified: actionResult?.status === 'verified',
       message: `Aksi ${options.intent} berhasil dieksekusi pada target "${options.target}".`,
+      ...(actionResult?.urlChanged ? { urlChanged: actionResult.urlChanged } : {}),
+      ...(actionResult?.domChanges ? { domChanges: actionResult.domChanges } : {}),
+      ...(actionResult?.overlays ? { overlays: actionResult.overlays } : {}),
+      ...(actionResult?.dialog ? { dialog: actionResult.dialog } : {}),
     };
   }
 }

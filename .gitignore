@@ -23,5 +23,6 @@ artifacts/
 # README images are committed on purpose
 !docs/images/*.png
 
-# Built skill archive
+# Built skill archive & packaged binary releases
 dist-skill/
+release/

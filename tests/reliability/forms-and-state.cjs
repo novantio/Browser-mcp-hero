@@ -50,7 +50,7 @@ module.exports = async ({ app, url, call, raw, action, expectError, reset, test,
       return [pixel[2], pixel[1], pixel[0]];
     }, image.data);
   };
-  for (const mode of ['visible', 'occluded', 'hidden']) {
+  for (const mode of ['visible', 'occluded', 'minimized', 'hidden']) {
     await test('screenshot tracks DOM color changes with window ' + mode, async () => {
       await reset('/colors');
       try {
@@ -59,6 +59,10 @@ module.exports = async ({ app, url, call, raw, action, expectError, reset, test,
           await expectError('browser_screenshot', {}, 'SCREENSHOT_UNAVAILABLE');
           assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), false);
           return;
+        }
+        if (mode === 'minimized') {
+          await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize());
+          assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized()), true);
         }
         if (mode === 'occluded') await app.evaluate(async ({ BrowserWindow }) => {
           const main = BrowserWindow.getAllWindows()[0];
@@ -72,11 +76,115 @@ module.exports = async ({ app, url, call, raw, action, expectError, reset, test,
       } finally {
         await app.evaluate(({ BrowserWindow }) => {
           if (global.reliabilityCover) { global.reliabilityCover.destroy(); delete global.reliabilityCover; }
-          BrowserWindow.getAllWindows()[0].show();
+          const main = BrowserWindow.getAllWindows()[0];
+          if (main.isMinimized()) main.restore();
+          main.show();
         });
       }
     });
   }
+
+  await test('browser_mouse_move moves virtual cursor and draws on canvas without OS mouse', async () => {
+    const guest = await reset();
+    await guest.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.id = 'virtual-draw-canvas';
+      c.width = 240;
+      c.height = 160;
+      c.style.cssText = 'position:fixed;left:20px;top:20px;width:240px;height:160px;z-index:9999;background:#ffffff;border:1px solid #000';
+      document.body.appendChild(c);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 240, 160);
+      ctx.strokeStyle = 'rgb(255, 0, 0)';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      let drawing = false;
+      window.__canvasMoves = 0;
+      window.__canvasPoints = 0;
+      c.addEventListener('pointerdown', e => {
+        drawing = true;
+        ctx.beginPath();
+        ctx.moveTo(e.offsetX, e.offsetY);
+        window.__canvasPoints++;
+      });
+      c.addEventListener('pointermove', e => {
+        window.__canvasMoves++;
+        if (!drawing) return;
+        ctx.lineTo(e.offsetX, e.offsetY);
+        ctx.stroke();
+        window.__canvasPoints++;
+      });
+      window.addEventListener('pointerup', () => { drawing = false; });
+    });
+
+    const moveOnly = await action('browser_mouse_move', {
+      selector: '#virtual-draw-canvas',
+      x: 30,
+      y: 30,
+      draw: false,
+    });
+    assert.equal(moveOnly.ok, true);
+    assert.equal(moveOnly.virtual, true);
+    assert.equal(moveOnly.drew, false);
+
+    const drawStroke = await action('browser_mouse_move', {
+      selector: '#virtual-draw-canvas',
+      path: [
+        { x: 20, y: 80 },
+        { x: 120, y: 80 },
+        { x: 200, y: 80 },
+      ],
+      draw: true,
+      steps: 8,
+      stepDelayMs: 5,
+    });
+    assert.equal(drawStroke.ok, true);
+    assert.equal(drawStroke.virtual, true);
+    assert.equal(drawStroke.drew, true);
+    assert.equal(drawStroke.button, 'left');
+    // Proportional steps: 8 total steps across 2 segments -> 9 points (not 2 * 8 + 1 = 17)
+    assert.equal(drawStroke.steps, 8);
+    assert.equal(drawStroke.points, 9);
+
+    // Multi-stroke drawing in a single call
+    const multiStroke = await action('browser_mouse_move', {
+      selector: '#virtual-draw-canvas',
+      strokes: [
+        [{ x: 40, y: 30 }, { x: 80, y: 30 }],
+        [{ x: 40, y: 130 }, { x: 80, y: 130 }],
+      ],
+      steps: 4,
+      stepDelayMs: 2,
+    });
+    assert.equal(multiStroke.ok, true);
+    assert.equal(multiStroke.strokes, 2);
+    assert.equal(multiStroke.drew, true);
+
+    const stats = await guest.evaluate(() => {
+      const c = document.getElementById('virtual-draw-canvas');
+      const ctx = c.getContext('2d');
+      const pMid = ctx.getImageData(120, 80, 1, 1).data;
+      const pTop = ctx.getImageData(60, 30, 1, 1).data;
+      const pBot = ctx.getImageData(60, 130, 1, 1).data;
+      return {
+        moves: window.__canvasMoves,
+        points: window.__canvasPoints,
+        pixel: [pMid[0], pMid[1], pMid[2]],
+        pixelTop: [pTop[0], pTop[1], pTop[2]],
+        pixelBot: [pBot[0], pBot[1], pBot[2]],
+        hasCursor: Boolean(document.getElementById('__hero_virtual_cursor__')),
+      };
+    });
+    assert.ok(stats.moves >= 10, 'Virtual mouse move events fired on canvas');
+    assert.ok(stats.points >= 10, 'Virtual drawing stroke points recorded');
+    assert.equal(stats.pixel[0], 255, 'Canvas pixel at stroke midpoint should be red');
+    assert.equal(stats.pixel[1], 0);
+    assert.equal(stats.pixel[2], 0);
+    assert.equal(stats.pixelTop[0], 255, 'First multi-stroke line drawn');
+    assert.equal(stats.pixelBot[0], 255, 'Second multi-stroke line drawn');
+    assert.equal(stats.hasCursor, true, 'Virtual cursor indicator rendered in DOM');
+  });
 
   await test('browser_inspect_form extracts form structure and fields', async () => {
     const guest = await reset();
@@ -201,6 +309,27 @@ module.exports = async ({ app, url, call, raw, action, expectError, reset, test,
     }, regData.data);
     assert.equal(regDimensions.width, 40);
     assert.equal(regDimensions.height, 40);
+
+    // Default returnFormat: 'image' must NOT duplicate base64 or dataUrl in structuredContent.result
+    assert.equal(cropRegRes.structuredContent.result.base64, undefined);
+    assert.equal(cropRegRes.structuredContent.result.dataUrl, undefined);
+
+    // Test AI Vision formats (returnFormat: 'dataUrl' / 'base64', imageFormat: 'jpeg', maxWidth)
+    const dataUrlRes = await raw('browser_screenshot', {
+      taskId,
+      returnFormat: 'dataUrl',
+      imageFormat: 'jpeg',
+      quality: 75,
+      maxWidth: 160,
+    });
+    assert.ok(!dataUrlRes.isError);
+    assert.equal(dataUrlRes.content[0].type, 'text');
+    const parsedDataUrl = JSON.parse(dataUrlRes.content[0].text);
+    assert.ok(parsedDataUrl.dataUrl.startsWith('data:image/jpeg;base64,'));
+    assert.equal(parsedDataUrl.format, 'jpeg');
+    assert.ok(parsedDataUrl.width <= 160);
+    assert.equal(dataUrlRes.structuredContent.result.base64, undefined);
+    assert.ok(dataUrlRes.structuredContent.result.dataUrl.startsWith('data:image/jpeg;base64,'));
   });
 
   await test('browser_detect_challenge detects presence of bot protection widget', async () => {

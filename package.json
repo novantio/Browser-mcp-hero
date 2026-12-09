@@ -3,6 +3,12 @@
   "version": "0.4.0",
   "private": true,
   "description": "A browser foundation for a shared human and AI session.",
+  "author": "novantio",
+  "homepage": "https://github.com/novantio/Browser-mcp-hero",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/novantio/Browser-mcp-hero.git"
+  },
   "license": "PolyForm-Noncommercial-1.0.0",
   "main": "dist/main/index.js",
   "scripts": {
@@ -14,7 +20,47 @@
     "test": "node scripts/build.cjs && node --test tests/*.test.cjs",
     "test:e2e": "node scripts/build.cjs && node tests/electron.cjs && node tests/persistence.cjs && node tests/sharing.cjs && node tests/automation.cjs && node tests/engine-update.cjs",
     "skill:pack": "node scripts/package-skill.cjs",
+    "dist:win": "npm run build && npx --yes electron-builder@26 --win --publish never",
+    "dist:mac": "npm run build && npx --yes electron-builder@26 --mac --publish never",
+    "dist:linux": "npm run build && npx --yes electron-builder@26 --linux --publish never",
     "docs:screenshots": "node scripts/build.cjs && node scripts/capture-screenshots.cjs"
+  },
+  "build": {
+    "appId": "com.novantio.hero-browser",
+    "productName": "Hero Browser",
+    "asar": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json",
+      "LICENSE*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "zip", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] },
+        { "target": "zip", "arch": ["arm64", "x64"] }
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] },
+        { "target": "tar.gz", "arch": ["x64"] }
+      ],
+      "category": "Network;WebBrowser"
+    }
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

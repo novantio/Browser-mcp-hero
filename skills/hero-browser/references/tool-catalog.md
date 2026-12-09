@@ -1,16 +1,16 @@
 # Tool catalog
 
-Hero exposes 113 tools: 62 `browser_*` and 51 data tools. Only the 34 `core` tools are enabled at first. Use `browser_set_tool_preset` to open more (`automation`, `data`, `all`) and `browser_get_tool_preset` to see what is on.
+Hero exposes 118 tools (`browser_*` and data tools). The 40 `core` tools are enabled at first. Recovery tools (`browser_reload`, `browser_read_text`, `browser_restart_app`, `browser_unlock_profile`, `browser_request_human_intervention`, `browser_cancel_task`, `browser_get_task_status`) are always enabled across every preset, and `browser_observe` auto-enables form/upload/canvas tools when needed. Use `browser_set_tool_preset` to open more (`auto`, `automation`, `data`, `all`) and `browser_get_tool_preset` to see what is on.
 
 ## Core: day-to-day browsing
 
 | Job | Tools |
 |---|---|
-| Profiles and tasks | `browser_list_profiles`, `browser_get_profile_logins`, `browser_start_task`, `browser_complete_task`, `browser_get_task_status`, `browser_pause_task`, `browser_resume_task`, `browser_cancel_task`, `browser_duplicate_profile` |
-| Tabs and navigation | `browser_navigate`, `browser_back`, `browser_reload`, `browser_list_tabs`, `browser_new_tab`, `browser_switch_tab`, `browser_close_tab` |
-| Reading | `browser_read_text`, `browser_extract_list`, `browser_extract`, `browser_screenshot`, `browser_set_media_mode` |
-| Interacting | `browser_observe`, `browser_act`, `browser_click`, `browser_type`, `browser_fill_form`, `browser_press_key`, `browser_scroll`, `browser_wait`, `browser_evaluate` |
-| Humans and recovery | `browser_request_human_intervention`, `browser_restart_app` |
+| Profiles and tasks | `browser_list_profiles`, `browser_get_profile_logins`, `browser_set_profile_mode` (`readOnly`), `browser_switch_profile`, `browser_unlock_profile`, `browser_start_task` (`readOnly`, `dialogPolicy`, `activateProfile`), `browser_complete_task`, `browser_get_task_status` (`recentActions`), `browser_pause_task`, `browser_resume_task`, `browser_cancel_task`, `browser_duplicate_profile` |
+| Tabs and navigation | `browser_navigate` (`waitForStable`), `browser_back`, `browser_reload` (`hard`, `force`, `clearStorage`, `saveSnapshot`), `browser_list_tabs`, `browser_new_tab`, `browser_switch_tab`, `browser_close_tab` |
+| Reading | `browser_read_text`, `browser_extract_list`, `browser_extract`, `browser_screenshot` (normalized 1:1 to CSS viewport pixels; `returnFormat`, `imageFormat`, `quality`, `maxWidth`, `scale`, `grid`, `gridSize`, `compareWithPrevious`, `includeCursor`), `browser_set_media_mode` |
+| Interacting | `browser_observe` (includes `viewport`, `scroll`, `<canvas>` & element `bounds`, `overlays`, and filters `region`, `nearElementId`, `roles`, `tags`, `query`, `maxElements`), `browser_act`, `browser_click` (`relative`, `waitForStable`, `hitTarget`, `domChanges`, `overlays`), `browser_type`, `browser_fill_form`, `browser_press_key`, `browser_mouse_move` (`relative`, `waitForStable`, `path` & multi-stroke `strokes` with `onCanvas`, `canvasChanged`, `crossedElements`, `nonCanvasTargets`, `overlays`, `warning`), `browser_draw_path` (`svgPath`, `svgPaths`, `shapes`, `speed` incl. `instant`, `color`, `tool`, `lineWidth`, `fill`, `fillSpacingPx`, `returnPreview`; result has `fromCanvas`/`toCanvas`, `applied`, `fillStrokes`), `browser_scroll`, `browser_wait` (`layoutStable`, `scrollStable`, `networkIdle`, `selector`, `text`, `ms`), `browser_evaluate` |
+| Humans and recovery | `browser_request_human_intervention` (`waitSeconds`), `browser_restart_app`, `browser_set_storage` |
 | Presets | `browser_set_tool_preset`, `browser_get_tool_preset` |
 
 ## Automation preset: finer control

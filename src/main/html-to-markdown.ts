@@ -29,8 +29,15 @@ export function decodeEntities(text: string): string {
   });
 }
 
+const ATTR_REGEX_CACHE = new Map<string, RegExp>();
+
 function attr(attrs: string, name: string): string | undefined {
-  const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(attrs);
+  let re = ATTR_REGEX_CACHE.get(name);
+  if (!re) {
+    re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+    ATTR_REGEX_CACHE.set(name, re);
+  }
+  const match = re.exec(attrs);
   if (!match) return undefined;
   return decodeEntities(match[1] ?? match[2] ?? match[3] ?? '');
 }
@@ -47,6 +54,27 @@ function isHidden(attrs: string, keepAriaHidden: boolean): boolean {
 /** True when the HTML contains an open modal dialog (role=dialog / aria-modal). */
 export function hasOpenDialog(html: string): boolean {
   return /<[a-z][^>]*(?:role\s*=\s*["']?(?:alert)?dialog|aria-modal\s*=\s*["']?true)[^>]*>/i.test(html);
+}
+
+/**
+ * Social sites send outbound clicks through a tracking redirect such as
+ * https://l.threads.com/?u=<target>&e=<long token>. The link list shows the target instead,
+ * which is shorter and is the address the reader actually wants. Unknown hosts are untouched.
+ */
+export function unwrapRedirect(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    let target: string | null = null;
+    if (['l.threads.com', 'l.instagram.com', 'l.facebook.com', 'lm.facebook.com'].includes(host) && /^\/(l\.php)?$/.test(parsed.pathname)) {
+      target = parsed.searchParams.get('u');
+    } else if (/^(www\.)?google\.(com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$/.test(host) && parsed.pathname === '/url') {
+      // Google's own country domains only; "google.attacker.com" is not one of them.
+      target = parsed.searchParams.get('q') || parsed.searchParams.get('url');
+    }
+    if (target && /^https?:\/\//i.test(target)) return new URL(target).href;
+  } catch { /* not a URL we can read; keep it as is */ }
+  return url;
 }
 
 export function htmlToMarkdown(html: string, options: { baseUrl?: string; maxLength?: number; mainOnly?: boolean; includeLinks?: boolean; keepAriaHidden?: boolean } = {}): MarkdownPage {
@@ -77,7 +105,13 @@ export function htmlToMarkdown(html: string, options: { baseUrl?: string; maxLen
   const buttons: number[] = [];
   const CELL = '\u0001';
 
-  const tail = () => out.join('').slice(-2);
+  const tail = (): string => {
+    let acc = '';
+    for (let i = out.length - 1; i >= 0 && acc.length < 2; i--) {
+      acc = out[i]! + acc;
+    }
+    return acc.slice(-2);
+  };
   const newline = (count = 1) => {
     const current = tail();
     const have = current.endsWith('\n\n') ? 2 : current.endsWith('\n') ? 1 : 0;
@@ -92,7 +126,7 @@ export function htmlToMarkdown(html: string, options: { baseUrl?: string; maxLen
   };
   const resolve = (href: string): string | null => {
     if (!href || href.startsWith('#') || /^(javascript|data|mailto|tel):/i.test(href)) return /^(mailto|tel):/i.test(href) ? href : null;
-    try { return new URL(href, base).href; } catch { return null; }
+    try { return unwrapRedirect(new URL(href, base).href); } catch { return null; }
   };
   const refFor = (url: string): number => {
     let n = refIndex.get(url);

@@ -1,5 +1,8 @@
 import { RpcError } from '../shared/rpc-error';
 import { setTimeout as delay } from 'node:timers/promises';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { WebContentsView } from 'electron';
 import { alternateScheme, isPopupWindow, isWebUrl, resolveAddress } from '../shared/navigation';
 import { STEALTH_SCRIPT, applyStealth } from './stealth';
@@ -7,6 +10,7 @@ import { hasOpenDialog, htmlToMarkdown } from './html-to-markdown';
 import { fetchAsMarkdown } from './read-text';
 import type { ReadTextResult } from './read-text';
 import { detectPageChallenge } from './challenge-detector';
+import { recordJsDialog, shouldAcceptDialog } from './page-exec';
 import { BrowserBase } from './browser-base';
 import type { TabEntry } from './browser-base';
 
@@ -54,13 +58,47 @@ export abstract class BrowserNavigation extends BrowserBase {
     const contents = view.webContents;
     // The debugger powers automation (CDP evaluate, network, screenshots); the stealth
     // script on top of it is a per-profile setting.
-    if (!contents.debugger.isAttached()) {
-      try { contents.debugger.attach('1.3'); } catch {}
-    }
-    if (contents.debugger.isAttached()) void contents.debugger.sendCommand('Page.enable').catch(() => {});
+    this.ensureDebuggerAndGuards(contents);
     applyStealth(tab.view!.webContents, this.profiles.isStealthEnabled(tab.profileId));
+    void this.applyInitScriptsToContents(tab.profileId, contents);
+    contents.on('destroyed', () => {
+      for (const entry of this.initScripts.values()) {
+        entry.cdpIdentifiers.delete(contents.id);
+      }
+    });
     contents.on('dom-ready', () => {
       if (!contents.isDestroyed() && this.profiles.isStealthEnabled(tab.profileId)) contents.executeJavaScript(STEALTH_SCRIPT).catch(() => {});
+    });
+    // Prevent native beforeunload dialogs from freezing navigation/reload.
+    contents.on('will-prevent-unload', event => {
+      event.preventDefault();
+    });
+    // While a running task owns the profile, answer blocking alert/confirm/beforeunload dialogs
+    // reported via CDP so synchronous JS dialogs never hang clicks, evaluate, or canvas
+    // interactions. confirm() is cancelled unless the task opted in, so an agent action cannot
+    // confirm a question like "Delete this?" on its own. The answer is reported back as
+    // dialog.action. With no running task the person answers in the window.
+    contents.debugger.on('message', (_event, method, params) => {
+      if (method === 'Page.javascriptDialogOpening' && !contents.isDestroyed()) {
+        const type = typeof params?.type === 'string' ? params.type : 'dialog';
+        let handling = this.dialogPolicyResolver(tab.profileId);
+        // With no one looking at the window nobody could answer, and the page would hang.
+        if (handling === 'manual' && (this.window.isDestroyed() || !this.window.isVisible() || this.window.isMinimized())) {
+          handling = 'dismiss';
+        }
+        // No running task owns this profile: the dialog is the person's to answer in the window.
+        if (handling === 'manual') return;
+        const accept = shouldAcceptDialog(type, handling);
+        recordJsDialog(contents, {
+          type,
+          message: typeof params?.message === 'string' ? params.message : '',
+          autoDismissed: true,
+          accepted: accept,
+        });
+        if (contents.debugger.isAttached()) {
+          void contents.debugger.sendCommand('Page.handleJavaScriptDialog', { accept }).catch(() => {});
+        }
+      }
     });
 
     this.consoleMonitor.attach(tab.state.id, contents);
@@ -112,7 +150,7 @@ export abstract class BrowserNavigation extends BrowserBase {
       if (!isWebUrl(event.url) && event.url !== 'about:blank') event.preventDefault();
     });
     contents.setWindowOpenHandler(details => {
-      if (tab.profileId !== this.profiles.activeProfileId) return { action: 'deny' };
+      if (tab.profileId !== this.currentProfileId()) return { action: 'deny' };
 
       if (isPopupWindow(details)) {
         const isSafeUrl = !details.url || details.url === 'about:blank' || isWebUrl(details.url);
@@ -146,7 +184,7 @@ export abstract class BrowserNavigation extends BrowserBase {
       }
 
       if (isWebUrl(details.url) && this.tabs.size < 30) {
-        this.newTab();
+        this.newTab(tab.profileId);
         this.navigate(details.url);
       }
       return { action: 'deny' };
@@ -299,11 +337,70 @@ export abstract class BrowserNavigation extends BrowserBase {
     void this.loadWithSchemeFallback(tab, view.webContents, url).catch(() => { /* did-fail-load renders a safe error. */ });
   }
 
+  protected ensureDebuggerAndGuards(contents: Electron.WebContents): void {
+    if (contents.isDestroyed()) return;
+    if (!contents.debugger.isAttached()) {
+      try { contents.debugger.attach('1.3'); } catch {}
+    }
+    if (contents.debugger.isAttached()) {
+      void contents.debugger.sendCommand('Page.enable').catch(() => {});
+    }
+  }
+
+  protected buildInitScriptSource(script: string, urlPattern?: string): string {
+    if (!urlPattern || !urlPattern.trim()) return script;
+    const pat = urlPattern.trim();
+    return `(() => {
+      try {
+        const __u = String((typeof location !== 'undefined' && location.href) || (typeof document !== 'undefined' && document.URL) || '');
+        const __p = ${JSON.stringify(pat)};
+        let __ok = __u.toLowerCase().includes(__p.toLowerCase());
+        if (!__ok) {
+          try {
+            const __m = __p.match(/^\\/(.+)\\/([a-z]*)$/);
+            const __re = __m ? new RegExp(__m[1], __m[2] || 'i') : new RegExp(__p, 'i');
+            __ok = __re.test(__u);
+          } catch {}
+        }
+        if (!__ok) return;
+      } catch { return; }
+      ${script}
+    })();`;
+  }
+
+  protected async applyInitScriptsToContents(profileId: string, contents: Electron.WebContents, forceReapply = false): Promise<void> {
+    if (contents.isDestroyed()) return;
+    this.ensureDebuggerAndGuards(contents);
+    if (!contents.debugger.isAttached()) return;
+    for (const entry of this.initScripts.values()) {
+      if (entry.profileId !== profileId) continue;
+      if (!forceReapply && entry.cdpIdentifiers.has(contents.id)) continue;
+      try {
+        const source = this.buildInitScriptSource(entry.script, entry.urlPattern);
+        const res = (await contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source })) as { identifier?: string };
+        if (res?.identifier) {
+          entry.cdpIdentifiers.set(contents.id, res.identifier);
+        }
+      } catch {}
+    }
+  }
+
   /**
    * Reloads the active tab. `hard` bypasses the cache; `force` recovers a tab whose
    * renderer is hung or crashed by killing the renderer process and loading the URL again.
+   * `clearStorage` clears origin storage (localStorage, IndexedDB, sessionStorage, cache)
+   * at the browser session level before reloading so corrupted autosaves cannot re-hang the tab.
    */
-  async reloadTab(options: { hard?: boolean; force?: boolean } = {}, signal?: AbortSignal): Promise<{ ok: true; url: string; recovered: boolean }> {
+  async reloadTab(
+    options: { hard?: boolean; force?: boolean; clearStorage?: boolean; saveSnapshot?: boolean } = {},
+    signal?: AbortSignal
+  ): Promise<{
+    ok: true;
+    url: string;
+    recovered: boolean;
+    storageCleared?: boolean;
+    snapshot?: { saved: boolean; screenshotPath?: string; url: string; timestamp: number };
+  }> {
     const tab = this.active();
     const view = tab.view ?? this.createView(tab);
     const contents = view.webContents;
@@ -311,13 +408,70 @@ export abstract class BrowserNavigation extends BrowserBase {
     tab.state.error = null;
     this.clearCertificateWarning(tab);
     let recovered = false;
+    let storageCleared = false;
+    let snapshot: { saved: boolean; screenshotPath?: string; url: string; timestamp: number } | undefined;
+
+    const shouldSnapshot = options.saveSnapshot !== undefined
+      ? Boolean(options.saveSnapshot)
+      : Boolean(options.force || options.clearStorage);
+
+    if (shouldSnapshot) {
+      const ts = Date.now();
+      let savedPath: string | undefined;
+      try {
+        if (!contents.isDestroyed() && !contents.isCrashed()) {
+          const img = await Promise.race([
+            contents.capturePage(),
+            delay(800).then(() => null),
+          ]).catch(() => null);
+          if (img && img.getSize().width > 0) {
+            const snapDir = path.join(os.tmpdir(), 'hero-recovery-snapshots');
+            mkdirSync(snapDir, { recursive: true });
+            const file = path.join(snapDir, `snapshot-${ts}.png`);
+            writeFileSync(file, img.toPNG());
+            savedPath = file;
+          }
+        }
+      } catch {}
+      snapshot = {
+        saved: Boolean(savedPath),
+        ...(savedPath ? { screenshotPath: savedPath } : {}),
+        url: url || '',
+        timestamp: ts,
+      };
+    }
+
+    const clearOriginStorage = async () => {
+      try {
+        let origin: string | undefined;
+        if (url && isWebUrl(url)) {
+          try { origin = new URL(url).origin; } catch {}
+        }
+        await contents.session.clearStorageData({
+          ...(origin ? { origin } : {}),
+          storages: ['localstorage', 'indexdb', 'serviceworkers', 'cachestorage'],
+        });
+        storageCleared = true;
+      } catch {}
+    };
+
+    if (options.clearStorage) {
+      await clearOriginStorage();
+    }
+
     if (options.force || contents.isCrashed()) {
       if (!contents.isCrashed()) {
         const gone = new Promise<void>(resolve => contents.once('render-process-gone', () => resolve()));
         contents.forcefullyCrashRenderer();
         await Promise.race([gone, delay(3000)]);
       }
+      if (options.clearStorage) {
+        await clearOriginStorage();
+      }
       recovered = true;
+      this.ensureDebuggerAndGuards(contents);
+      this.network.attach(contents, true);
+      await this.applyInitScriptsToContents(tab.profileId, contents, true);
       if (url && isWebUrl(url)) await this.loadWithSchemeFallback(tab, contents, url, signal);
       else contents.reload();
     } else if (options.hard) {
@@ -325,9 +479,19 @@ export abstract class BrowserNavigation extends BrowserBase {
     } else {
       contents.reload();
     }
+    this.ensureDebuggerAndGuards(contents);
     this.layout();
     if (!tab.state.certificateWarning) await this.waitForPageReady(contents, signal);
-    return { ok: true, url: tab.state.url || url, recovered };
+    if (options.clearStorage && !contents.isDestroyed() && !contents.isCrashed()) {
+      await this.run(contents, 'try { sessionStorage.clear(); localStorage.clear(); } catch {}', 1500).catch(() => {});
+    }
+    return {
+      ok: true,
+      url: tab.state.url || url,
+      recovered,
+      ...(storageCleared ? { storageCleared: true } : {}),
+      ...(snapshot ? { snapshot } : {}),
+    };
   }
 
   /**
@@ -336,7 +500,16 @@ export abstract class BrowserNavigation extends BrowserBase {
    * still be read. `live` converts the active tab's current DOM (useful for SPAs) and
    * falls back to `fetch` when the page does not respond.
    */
-  async readText(options: { url?: string; source?: 'auto' | 'fetch' | 'live'; maxLength?: number; mainOnly?: boolean; includeLinks?: boolean } = {}, signal?: AbortSignal): Promise<ReadTextResult> {
+  async readText(options: { url?: string; source?: 'auto' | 'fetch' | 'live'; profileId?: string; maxLength?: number; mainOnly?: boolean; includeLinks?: boolean } = {}, signal?: AbortSignal): Promise<ReadTextResult> {
+    // Direct background fetch with an explicit URL does not touch or require the active window/tab.
+    if (options.source === 'fetch' && options.url) {
+      const target = resolveAddress(options.url);
+      if (!target || !isWebUrl(target)) throw new RpcError('INVALID_INPUT', 'Berikan url http(s), atau buka halaman terlebih dahulu.');
+      const convertOptions = { baseUrl: target, maxLength: options.maxLength, mainOnly: options.mainOnly, includeLinks: options.includeLinks };
+      const profileId = options.profileId || this.active().profileId;
+      return fetchAsMarkdown(this.sessions.getSession(profileId), target, convertOptions, signal);
+    }
+
     const tab = this.active();
     const target = options.url ? resolveAddress(options.url) : tab.state.url;
     if (!target || !isWebUrl(target)) throw new RpcError('INVALID_INPUT', 'Berikan url http(s), atau buka halaman terlebih dahulu.');
@@ -375,6 +548,7 @@ export abstract class BrowserNavigation extends BrowserBase {
       }
     }
 
-    return fetchAsMarkdown(this.sessions.getSession(tab.profileId), target, convertOptions, signal);
+    const profileId = options.profileId || tab.profileId;
+    return fetchAsMarkdown(this.sessions.getSession(profileId), target, convertOptions, signal);
   }
 }

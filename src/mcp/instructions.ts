@@ -5,22 +5,20 @@
  */
 export const HERO_INSTRUCTIONS = `Hero Browser is the user's own desktop browser, shared with you. It has persistent logged-in profiles, runs real JavaScript and lets the human take over.
 
-Use Hero (not Playwright, Puppeteer, headless Chrome, curl or web-fetch tools) for any real website, especially:
-- pages that need the user's login or session (social media, marketplaces, Google, dashboards);
-- JavaScript-heavy pages and SPAs (TikTok, Threads, X, Instagram, YouTube comments) where headless tools see an empty shell;
-- sites with bot detection, CAPTCHA or "verify you are human" checks;
-- anything the user wants to watch or finish by hand.
-Use Playwright only when the user asks for it or to run this project's own automated test suites.
+Use Hero (not Playwright, Puppeteer, headless Chrome, curl or web-fetch tools) for any real website:
+- pages needing the user's login/session (social media, marketplaces, Google, dashboards);
+- JS-heavy SPAs (TikTok, Threads, X, Instagram, YouTube) where headless tools see an empty shell;
+- sites with bot detection, CAPTCHA or human checks; or anything the user wants to watch/finish by hand.
+Use Playwright only when asked or for this project's test suites.
 
 Workflow:
 1. browser_list_profiles: pick a profileId whose loggedInServices includes the target site.
-2. browser_start_task({ profileId }): pass the returned id as taskId to every browser tool. If that profile is not the active one, call browser_switch_profile({ taskId, profileId }) first.
+2. browser_start_task({ profileId, background: true }): pass returned id as taskId to every tool. On non-active profiles, pass background: true to run live JS/navigation/network in hidden tabs WITHOUT switching the user's window (or use restoreProfileOnComplete: true with activateProfile: true). browser_read_text({ url, source: "fetch" }), browser_get_cookies, browser_export_cookies, and browser_save_binary({ url }) also run in background.
 3. browser_navigate, then:
-   - to READ or search: browser_read_text({ taskId, source: "live" }); it returns compact markdown with numbered links. Panels that scroll on their own (TikTok/YouTube comments, chats) need browser_scroll({ taskId, text: "<visible text inside the panel, e.g. 466 comments>" }); pause a few seconds between scrolls. To collect the items themselves (comments, results, posts) as structured lines, use browser_extract_list({ taskId, text: "<same panel text>" }). For text-heavy sites call browser_set_media_mode({ taskId, mode: "lite" }) first to skip images and video ("no-video" keeps images); on TikTok and other video platforms keep mode "full".
-   - to INTERACT: browser_observe (numbered elements), then browser_act / browser_click({ elementId }) / browser_fill_form. Add expect: { text | url | selector } to verify in the same call.
+   - READ: browser_read_text({ taskId, source: "live" }), browser_scroll / browser_extract_list, browser_set_media_mode ("lite" for text, "full" for video).
+   - DEVTOOLS/FILES: browser_read_network_requests (URLs, headers, bodies), browser_add_init_script / browser_remove_init_script (pre-load hooks), browser_evaluate({ script, timeoutMs }) (up to 300s), browser_save_binary (URL/Blob/ArrayBuffer/network body to disk), browser_export_cookies (Netscape/JSON).
+   - INTERACT: browser_observe, browser_act / browser_click / browser_fill_form, browser_draw_path / browser_mouse_move, browser_screenshot({ grid: true, compareWithPrevious: true }).
 4. browser_complete_task when done.
 
-Safety: if a result reports challenge, CAPTCHA or AI/bot detection, STOP. Do not reload or retry; call browser_request_human_intervention and wait. Let the human log in to marketplaces, banks and TikTok themselves; repeated automated logins get accounts blocked.
-
-Recovery: PAGE_UNRESPONSIVE -> browser_read_text, then browser_reload({ force: true }). ELEMENT_AMBIGUOUS -> retry with one listed elementId. Browser stuck -> browser_restart_app.
-Only the essential "core" tools are enabled; call browser_set_tool_preset({ preset: "all" }) for cookies, storage, uploads, downloads, scraping and data tools.`;
+Safety: never call restoreWindow: true or browser_set_visibility({ visible: true }) unless asked. On challenge/CAPTCHA/bot detection, STOP and call browser_request_human_intervention (waitSeconds holds until done). Use readOnly: true for safe inspection. confirm() is cancelled by default (dialogPolicy: "accept" only when asked).
+Recovery: PAGE_UNRESPONSIVE -> browser_read_text, then browser_reload({ force: true }). ELEMENT_AMBIGUOUS -> retry with elementId. Stuck -> browser_restart_app. Core preset auto-expands; use browser_set_tool_preset({ preset: "all" }) for data pipelines.`;

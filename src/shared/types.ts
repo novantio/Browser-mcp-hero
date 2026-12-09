@@ -37,6 +37,20 @@ export interface AutomationTask {
   updatedAt: number;
   ttlMs?: number;
   retentionMs?: number;
+  readOnly?: boolean;
+  /** Run live JS/navigation/interaction in hidden background tabs without switching the visible window profile. */
+  background?: boolean;
+  /** Restore previousActiveProfileId when the task completes or is cancelled. */
+  restoreProfileOnComplete?: boolean;
+  previousActiveProfileId?: string;
+  /** How the task answers confirm() dialogs. Default 'dismiss'; read-only tasks always dismiss. */
+  dialogPolicy?: 'accept' | 'dismiss';
+  recentActions?: Array<{
+    timestamp: number;
+    action: string;
+    summary: string;
+    status: string;
+  }>;
   pausedReason?: 'manual' | 'inactivity' | 'preempted';
   error?: string;
   intervention?: {
@@ -66,7 +80,7 @@ export type BrowserCommand =
   | { action: 'resume-human-intervention'; taskId: string }
   | { action: 'certificate-response'; allow: boolean }
   | { action: 'set-media-mode'; mode: 'full' | 'no-video' | 'lite' }
-  | { action: 'set-stealth' | 'set-session-cookies'; profileId: string; enabled: boolean }
+  | { action: 'set-stealth' | 'set-session-cookies' | 'set-profile-readonly'; profileId: string; enabled: boolean }
   | { action: 'clear-site-data'; profileId: string; domains: string[] };
 
 export interface ViewBounds { x: number; y: number; width: number; height: number }

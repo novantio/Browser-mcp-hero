@@ -43,7 +43,7 @@ export class SelectorHealer {
             }
 
             // 3. Cek kesamaan teks context
-            const text = (el.innerText || el.textContent || '').trim().slice(0, 200).toLowerCase();
+            const text = (el.textContent || '').trim().slice(0, 200).toLowerCase();
             if (snippet && text.includes(snippet)) {
               score += 0.40;
               matchType = matchType ? matchType + '+text' : 'text_similarity';
